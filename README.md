@@ -39,19 +39,17 @@ npm start
 
 ---
 
-## Android SMS Forwarder সেটআপ (অটো ভেরিফিকেশন)
+## Android Gateway APK ডাউনলোড ও অটো-ভেরিফিকেশন সেটআপ
 
-1. অ্যাডমিন প্যানেলে লগইন করে **Android SMS অটো-ভেরিফাই** ট্যাবে যান এবং আপনার **Webhook URL (Token সহ)** কপি করুন।
-2. আপনার অ্যান্ড্রয়েড ফোনে **SMS Forwarder**, **MacroDroid**, অথবা **Tasker** অ্যাপে একটি রুল তৈরি করুন (Sender: `bKash`, `NAGAD`, `16216`, `upay`)।
-3. HTTP `POST` রিকোয়েস্টে নিচের JSON বডি পাঠান:
+1. **[NiloyPay-Gateway.apk](https://github.com/apuruhi00-tech/niloy-pay/releases/latest/download/NiloyPay-Gateway.apk)** (অথবা আপনার লাইভ সাইটের `/downloads/NiloyPay-Gateway.apk`) ডাউনলোড করে আপনার অ্যান্ড্রয়েড ফোনে ইনস্টল করুন।
+2. অ্যাডমিন প্যানেলের **Android SMS অটো-ভেরিফাই** ট্যাব থেকে টোকেনসহ **Webhook URL** কপি করুন।
+3. **NiloyPay Gateway** অ্যাপটি ওপেন করে:
+   - **SMS পারমিশন দিন** ও **ব্যাটারি অপটিমাইজ অফ** বাটনে ক্লিক করুন।
+   - কপি করা Webhook URL বক্সে পেস্ট করুন (সার্ভার URL এবং Secret Token অটোমেটিক বসে যাবে)।
+   - **সেভ ও অটো-সিঙ্ক সার্ভিস চালু করুন** চাপুন এবং **কানেকশন টেস্ট** দিয়ে কনফার্ম করুন।
+4. অ্যাপটির **গেটওয়ে ড্যাশবোর্ড** ট্যাব থেকে সরাসরি আপনার পুরো NiloyPay অ্যাডমিন প্যানেলও পরিচালনা করতে পারবেন।
 
-```json
-{
-  "sender": "%from%",
-  "message": "%text%",
-  "device": "My Android"
-}
-```
+> চাইলে `bash android-app/build-apk.sh` কমান্ড দিয়ে নিজেই সোর্স কোড ([android-app/](android-app/)) থেকে APK রিবিল্ড করতে পারবেন।
 
 ---
 

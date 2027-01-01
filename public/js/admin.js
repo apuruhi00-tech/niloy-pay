@@ -5,7 +5,7 @@ const appState = {
   activeTab: 'overview',
   txStatusFilter: 'ALL',
   txSearch: '',
-  smsGuideApp: 'smsforwarder',
+  smsGuideApp: 'niloypay_apk',
   overview: null,
   keysData: null,
 };
@@ -529,7 +529,13 @@ async function renderSmsHub() {
     const logs = data.sms_logs || [];
 
     const guideContent = {
-      smsforwarder: `১. Android ফোনে Play Store বা GitHub থেকে "SMS Forwarder" / "Incoming SMS to URL Forwarder" অ্যাপ ইনস্টল করুন।
+      niloypay_apk: `১. উপরের "NiloyPay-Gateway.apk ডাউনলোড করুন" বাটনে ক্লিক করে আপনার ফোনে ইনস্টল করুন।
+২. অ্যাপটি ওপেন করে "SMS পারমিশন দিন" ও "ব্যাটারি অপটিমাইজ অফ" বাটনে চাপুন।
+৩. নিচের Webhook URL (Token সহ) কপি করে অ্যাপের URL বক্সে পেস্ট করুন — Token অটোমেটিক বসে যাবে!
+   ${data.webhook_url_with_token}
+৪. "সেভ ও অটো-সিঙ্ক সার্ভিস চালু করুন" চাপুন এবং "কানেকশন টেস্ট" দিয়ে কনফার্ম করুন।
+৫. অ্যাপের ২য় ট্যাব ("গেটওয়ে ড্যাশবোর্ড") থেকেই আপনি পুরো অ্যাডমিন প্যানেল চালাতে পারবেন!`,
+      smsforwarder: `১. Android ফোনে "SMS Forwarder" অ্যাপ ইনস্টল করুন।
 ২. নতুন Forwarding Rule তৈরি করুন → Sender Filter: bKash, NAGAD, 16216, upay
 ৩. Destination Type: Webhook (HTTP POST)
 ৪. Webhook URL বসান:
@@ -549,6 +555,7 @@ async function renderSmsHub() {
    Headers: Content-Type: application/json
    Body: {"sender": "%SMSRF", "message": "%SMSRB", "device": "Tasker"}`,
     };
+    if (!guideContent[appState.smsGuideApp]) appState.smsGuideApp = 'niloypay_apk';
 
     const logsHtml =
       logs.length === 0
@@ -575,15 +582,23 @@ async function renderSmsHub() {
             .join('');
 
     root.innerHTML = `
+      <div class="card card-pad" style="margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--accent-soft); border-color: var(--accent-border);">
+        <div>
+          <strong style="display: block; font-size: 15.5px; color: #065F46;">অফিশিয়াল NiloyPay Gateway Android APK (v1.0.0)</strong>
+          <span style="font-size: 13.5px; color: #047857;">আলাদা কোনো থার্ড-পার্টি অ্যাপ ছাড়াই সরাসরি ব্যাকগ্রাউন্ডে bKash, Nagad, Rocket ও Upay অটো SMS ভেরিফিকেশন + বিল্ট-ইন অ্যাডমিন ড্যাশবোর্ড।</span>
+        </div>
+        <a href="/downloads/NiloyPay-Gateway.apk" download class="btn btn-primary">NiloyPay-Gateway.apk ডাউনলোড করুন</a>
+      </div>
+
       <div class="two-col" style="margin-bottom: 22px;">
         <div class="card">
           <div class="card-header">
-            <h2>Android SMS Forwarder সেটআপ</h2>
+            <h2>Android SMS অটো-সিঙ্ক সেটআপ</h2>
             <button type="button" class="btn btn-outline btn-sm" id="rotateSmsTokenBtn">টোকেন রিসেট</button>
           </div>
           <div class="card-body">
             <div class="field">
-              <label>Webhook URL (Token সহ — সরাসরি কপি করে বসান)</label>
+              <label>Webhook URL (Token সহ — সরাসরি কপি করে APK-তে পেস্ট করুন)</label>
               <div class="copy-box">
                 <code>${esc(data.webhook_url_with_token)}</code>
                 <button type="button" class="btn btn-primary btn-sm" onclick="copyText('${esc(data.webhook_url_with_token)}', 'Webhook URL')">কপি</button>
@@ -598,6 +613,7 @@ async function renderSmsHub() {
             </div>
 
             <div class="chip-group" style="margin: 14px 0 6px;">
+              <button type="button" class="filter-chip ${appState.smsGuideApp === 'niloypay_apk' ? 'active' : ''}" data-guide="niloypay_apk">NiloyPay APK</button>
               <button type="button" class="filter-chip ${appState.smsGuideApp === 'smsforwarder' ? 'active' : ''}" data-guide="smsforwarder">SMS Forwarder</button>
               <button type="button" class="filter-chip ${appState.smsGuideApp === 'macrodroid' ? 'active' : ''}" data-guide="macrodroid">MacroDroid</button>
               <button type="button" class="filter-chip ${appState.smsGuideApp === 'tasker' ? 'active' : ''}" data-guide="tasker">Tasker</button>

@@ -50,6 +50,7 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
+  '.apk': 'application/vnd.android.package-archive',
 };
 
 function getOrigin(req) {
@@ -77,10 +78,14 @@ function serveFile(res, filePath) {
   const ext = path.extname(filePath).toLowerCase();
   const mime = MIME_TYPES[ext] || 'application/octet-stream';
   const cacheHeader = ext === '.html' ? 'no-cache' : 'public, max-age=3600';
-  res.writeHead(200, {
+  const headers = {
     'Content-Type': mime,
     'Cache-Control': cacheHeader,
-  });
+  };
+  if (ext === '.apk') {
+    headers['Content-Disposition'] = `attachment; filename="${path.basename(filePath)}"`;
+  }
+  res.writeHead(200, headers);
   fs.createReadStream(filePath).pipe(res);
 }
 
