@@ -410,12 +410,87 @@
       display: none;
     }
 
+    /* Pricing Cards */
+    .pricing-section {
+      background: var(--bg-canvas);
+      border-top: 1px solid var(--border);
+    }
+
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .plan-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 28px 26px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .plan-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .plan-card.featured {
+      border-color: var(--accent);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .plan-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin: 16px 0 8px;
+    }
+
+    .plan-price {
+      font-family: var(--font-mono);
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--ink-primary);
+    }
+
+    .plan-duration {
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    .plan-features {
+      list-style: none;
+      padding: 18px 0 0;
+      margin: 16px 0 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      flex: 1;
+    }
+
+    .plan-features li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 14px;
+      color: var(--ink-secondary);
+    }
+
     @media (max-width: 900px) {
       .hero-grid, .api-grid {
         grid-template-columns: 1fr;
         gap: 32px;
       }
-      .steps-grid {
+      .steps-grid, .pricing-grid {
         grid-template-columns: 1fr;
       }
       .nav-links {
@@ -433,6 +508,7 @@
       </a>
       <nav class="nav-links" aria-label="Main Navigation">
         <a href="#how-it-works">অটো SMS ভেরিফিকেশন</a>
+        <a href="#pricing">প্রিমিয়াম প্ল্যান</a>
         <a href="#developer-api">ডেভেলপার API</a>
         <a href="/p/quick-pay">পেমেন্ট লিংক</a>
         <a href="/downloads/NiloyPay-Gateway.apk" download>Android APK</a>
@@ -547,6 +623,21 @@
             <h3>ইনস্ট্যান্ট ভেরিফাই ও ওয়েবহুক</h3>
             <p>TrxID ও টাকার পরিমাণ মিলে গেলেই ইনভয়েস <strong>COMPLETED</strong> হয়ে যায়, আপনার স্টোরে Webhook চলে যায় এবং কাস্টমার অটো রিডাইরেক্ট হয়ে অর্ডার ডেলিভারি পায়।</p>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section pricing-section" id="pricing">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-eyebrow">Premium Subscriptions</div>
+          <h2>আপনার ব্যবসার জন্য সেরা প্রিমিয়াম প্ল্যান বেছে নিন</h2>
+          <p>১ মাস, ৬ মাস অথবা ১ বছরের প্রিমিয়াম প্ল্যান — কোনো ট্রানজেকশন ফি বা লুকানো চার্জ ছাড়াই আনলিমিটেড অটোমেটেড পেমেন্ট গ্রহণ করুন।</p>
+        </div>
+        <div class="pricing-grid" id="landingPlansGrid">
+          <div style="grid-column: 1 / -1; text-align: center; padding: 32px; color: var(--ink-muted);">
+            <span class="spinner"></span> প্রিমিয়াম প্ল্যান লোড হচ্ছে...
+          </div>
         </div>
       </div>
     </section>
@@ -729,6 +820,59 @@ Content-Type: application/json
         if (cfg.accent_color) {
           document.documentElement.style.setProperty('--accent', cfg.accent_color);
         }
+      })
+      .catch(() => {});
+
+    // Load dynamic 1-Month, 6-Month, and 1-Year Premium Plans
+    fetch('/api/public/plans')
+      .then((r) => r.json())
+      .then((data) => {
+        const grid = document.getElementById('landingPlansGrid');
+        const plans = data.plans || [];
+        if (!grid || plans.length === 0) return;
+
+        const escHtml = (s) =>
+          String(s ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+
+        grid.innerHTML = plans
+          .map((p) => {
+            const featured = p.code === 'half_yearly';
+            const durLabel =
+              p.duration_days >= 360
+                ? '১ বছর (৩৬৫ দিন)'
+                : p.duration_days >= 170
+                ? '৬ মাস (১৮০ দিন)'
+                : `${p.duration_days} দিন`;
+            const feats = (p.features || [])
+              .map((f) => `<li><span class="check-icon">✓</span><span>${escHtml(f)}</span></li>`)
+              .join('');
+
+            return `
+              <article class="plan-card ${featured ? 'featured' : ''}">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                  <h3 style="margin: 0; font-size: 19px; font-weight: 800;">${escHtml(p.bn_name)}</h3>
+                  ${p.badge ? `<span class="badge ${featured ? 'badge-success' : 'badge-neutral'}">${escHtml(p.badge)}</span>` : ''}
+                </div>
+                <div style="font-size: 13px; color: var(--ink-muted); margin-top: 2px;">${escHtml(p.name)}</div>
+                <div class="plan-price-row">
+                  <span class="plan-price">৳${Number(p.price).toLocaleString('en-BD')}</span>
+                  <span class="plan-duration">/ ${durLabel}</span>
+                </div>
+                <div style="font-size: 12.5px; color: var(--ink-muted);">
+                  ${p.max_api_keys > 0 ? `সর্বোচ্চ ${p.max_api_keys}টি API Key` : 'আনলিমিটেড ওয়েবসাইট ও API Key'}
+                </div>
+                <ul class="plan-features">${feats}</ul>
+                <a href="/admin?tab=billing&plan=${encodeURIComponent(p.code)}" class="btn ${featured ? 'btn-primary' : 'btn-outline'} btn-block btn-lg">
+                  ${escHtml(p.bn_name)} নিন →
+                </a>
+              </article>
+            `;
+          })
+          .join('');
       })
       .catch(() => {});
 

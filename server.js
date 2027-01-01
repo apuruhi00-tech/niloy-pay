@@ -13,6 +13,10 @@ const {
   generateSmsToken,
   getSettings,
   setSetting,
+  getPlans,
+  getUserPlanInfo,
+  activateUserSubscription,
+  revokeUserSubscription,
 } = require('./db');
 const {
   createSession,
@@ -184,6 +188,28 @@ function markInvoiceCompleted(invoice, { verifiedBy, smsLogId = null, paymentMet
     db.prepare('UPDATE payment_links SET paid_count = paid_count + 1 WHERE id = ?').run(
       invoice.payment_link_id
     );
+  }
+
+  // Auto-activate merchant 1-month / 6-month / 1-year premium plan when subscription invoice completes
+  try {
+    const meta = JSON.parse(invoice.metadata_json || '{}');
+    if (meta && meta.type === 'plan_subscription' && meta.subscriber_user_id && meta.plan_code) {
+      const alreadyGranted = db
+        .prepare('SELECT id FROM subscriptions WHERE invoice_id = ? LIMIT 1')
+        .get(invoice.invoice_id);
+      if (!alreadyGranted) {
+        activateUserSubscription({
+          userId: Number(meta.subscriber_user_id),
+          planCode: String(meta.plan_code),
+          planName: String(meta.plan_name || meta.plan_code),
+          durationDays: Number(meta.duration_days || 30),
+          amount: Number(invoice.amount || 0),
+          invoiceId: invoice.invoice_id,
+        });
+      }
+    }
+  } catch (err) {
+    console.error('[NiloyPay Plan Activation Error]', err);
   }
 
   dispatchWebhookAsync(invoice.invoice_id);
@@ -412,7 +438,14 @@ async function handleRequest(req, res) {
         support_email: settings.support_email || '',
         verification_mode: settings.verification_mode || 'sms_auto',
         allow_registration: settings.allow_registration === '1',
+        require_active_plan: settings.require_active_plan === '1',
         methods,
+      });
+    }
+
+    if (method === 'GET' && pathname === '/api/public/plans') {
+      return sendJson(res, 200, {
+        plans: getPlans({ onlyActive: true }),
       });
     }
 
@@ -425,6 +458,14 @@ async function handleRequest(req, res) {
         return sendJson(res, 401, {
           status: false,
           message: 'Invalid or missing API Key. Pass RT-UDDOKTAPAY-API-KEY or Authorization: Bearer <key>.',
+        });
+      }
+
+      const settings = getSettings();
+      if (settings.require_active_plan === '1' && !apiKeyRow.owner_subscription.active) {
+        return sendJson(res, 402, {
+          status: false,
+          message: 'Active Premium subscription required. Please subscribe to 1-Month, 6-Month, or 1-Year Premium in your NiloyPay dashboard.',
         });
       }
 
@@ -1328,6 +1369,17 @@ async function handleRequest(req, res) {
     if (method === 'POST' && pathname === '/api/dashboard/keys') {
       const user = requireSession(req, res);
       if (!user) return;
+      if (user.role !== 'admin') {
+        const maxKeys = Number(user.subscription?.max_api_keys || 0);
+        if (maxKeys > 0) {
+          const curCount = db.prepare('SELECT COUNT(*) AS cnt FROM api_keys WHERE user_id = ?').get(user.id).cnt;
+          if (curCount >= maxKeys) {
+            return sendJson(res, 403, {
+              error: `আপনার বর্তমান প্ল্যানে সর্বোচ্চ ${maxKeys}টি API Key তৈরি করা যাবে। আনলিমিটেড API Key পেতে প্ল্যান আপগ্রেড করুন।`,
+            });
+          }
+        }
+      }
       const body = await readBody(req);
       const label = String(body.label || 'Store API Key').trim().slice(0, 80);
       const newKey = generateApiKey('np_live');
@@ -1392,6 +1444,160 @@ async function handleRequest(req, res) {
       return sendJson(res, 200, { webhooks: logs });
     }
 
+    // Premium Subscription Plans & Billing
+    if (method === 'GET' && pathname === '/api/dashboard/billing') {
+      const user = requireSession(req, res);
+      if (!user) return;
+      const isAdmin = user.role === 'admin';
+      const plans = getPlans({ onlyActive: !isAdmin });
+
+      const history = isAdmin
+        ? db
+            .prepare(
+              `SELECT s.*, u.name AS user_name, u.email AS user_email
+               FROM subscriptions s
+               JOIN users u ON u.id = s.user_id
+               ORDER BY s.id DESC LIMIT 80`
+            )
+            .all()
+        : db
+            .prepare('SELECT * FROM subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 40')
+            .all(user.id);
+
+      const merchants = isAdmin
+        ? db
+            .prepare("SELECT id, name, email, role, status, plan_code, plan_name, plan_expires_at, subscription_status, created_at FROM users WHERE role != 'admin' ORDER BY id DESC")
+            .all()
+            .map((m) => ({ ...m, subscription: getUserPlanInfo(m) }))
+        : [];
+
+      return sendJson(res, 200, {
+        user,
+        subscription: user.subscription,
+        plans,
+        history,
+        merchants,
+      });
+    }
+
+    if (method === 'POST' && pathname === '/api/dashboard/subscription/checkout') {
+      const user = requireSession(req, res);
+      if (!user) return;
+      const body = await readBody(req);
+      const planCode = String(body.plan_code || '').trim().toLowerCase();
+      const plan = db
+        .prepare('SELECT * FROM subscription_plans WHERE code = ? AND active = 1')
+        .get(planCode);
+      if (!plan) {
+        return sendJson(res, 404, { error: 'নির্বাচিত প্রিমিয়াম প্ল্যানটি পাওয়া যায়নি' });
+      }
+
+      const adminOwner = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
+      const ownerId = adminOwner ? adminOwner.id : user.id;
+
+      const created = createInvoiceRecord({
+        userId: ownerId,
+        fullName: user.name,
+        email: user.email,
+        amount: Number(plan.price),
+        metadata: {
+          type: 'plan_subscription',
+          subscriber_user_id: user.id,
+          plan_code: plan.code,
+          plan_name: plan.bn_name,
+          duration_days: Number(plan.duration_days),
+          product: `${plan.bn_name} (${plan.duration_days} দিন)`,
+        },
+        redirectUrl: `${origin}/admin?tab=billing&subscribed=1`,
+        cancelUrl: `${origin}/admin?tab=billing`,
+        webhookUrl: '',
+        origin,
+      });
+
+      return sendJson(res, 200, {
+        ok: true,
+        invoice_id: created.invoice.invoice_id,
+        payment_url: created.payment_url,
+      });
+    }
+
+    const planPutMatch = pathname.match(/^\/api\/dashboard\/plans\/([a-z0-9_-]+)$/);
+    if (method === 'PUT' && planPutMatch) {
+      const user = requireAdmin(req, res);
+      if (!user) return;
+      const code = planPutMatch[1].toLowerCase();
+      const existing = db.prepare('SELECT * FROM subscription_plans WHERE code = ?').get(code);
+      if (!existing) return sendJson(res, 404, { error: 'প্ল্যান পাওয়া যায়নি' });
+
+      const body = await readBody(req);
+      const price = Math.max(1, Number(body.price ?? existing.price));
+      const durationDays = Math.max(1, Math.round(Number(body.duration_days ?? existing.duration_days)));
+      const maxApiKeys = Math.max(0, Math.round(Number(body.max_api_keys ?? existing.max_api_keys)));
+      const featuresArr = Array.isArray(body.features)
+        ? body.features.map((f) => String(f || '').trim()).filter(Boolean)
+        : String(body.features_text || '')
+            .split('\n')
+            .map((l) => l.trim())
+            .filter(Boolean);
+
+      db.prepare(`
+        UPDATE subscription_plans
+        SET name = ?,
+            bn_name = ?,
+            duration_days = ?,
+            price = ?,
+            badge = ?,
+            max_api_keys = ?,
+            features_json = ?,
+            active = ?
+        WHERE code = ?
+      `).run(
+        String(body.name ?? existing.name).trim(),
+        String(body.bn_name ?? existing.bn_name).trim(),
+        durationDays,
+        price,
+        String(body.badge ?? existing.badge).trim(),
+        maxApiKeys,
+        featuresArr.length > 0 ? JSON.stringify(featuresArr) : existing.features_json,
+        body.active === undefined ? existing.active : body.active ? 1 : 0,
+        code
+      );
+
+      return sendJson(res, 200, { ok: true, plans: getPlans() });
+    }
+
+    const merchantPlanMatch = pathname.match(/^\/api\/dashboard\/merchants\/(\d+)\/plan$/);
+    if (method === 'POST' && merchantPlanMatch) {
+      const user = requireAdmin(req, res);
+      if (!user) return;
+      const targetUserId = Number(merchantPlanMatch[1]);
+      const body = await readBody(req);
+      const planCode = String(body.plan_code || '').trim().toLowerCase();
+
+      if (planCode === 'revoke') {
+        revokeUserSubscription(targetUserId);
+        return sendJson(res, 200, { ok: true, message: 'মার্চেন্টের প্রিমিয়াম প্ল্যান বাতিল করা হয়েছে' });
+      }
+
+      const plan = db.prepare('SELECT * FROM subscription_plans WHERE code = ?').get(planCode);
+      if (!plan) return sendJson(res, 404, { error: 'বৈধ প্ল্যান নির্বাচন করুন (monthly / half_yearly / yearly)' });
+
+      const updatedUser = activateUserSubscription({
+        userId: targetUserId,
+        planCode: plan.code,
+        planName: plan.bn_name,
+        durationDays: Number(plan.duration_days),
+        amount: Number(body.amount ?? 0),
+        invoiceId: 'ADMIN-GRANT',
+      });
+
+      return sendJson(res, 200, {
+        ok: true,
+        message: `${plan.bn_name} সফলভাবে অ্যাক্টিভেট হয়েছে`,
+        user: sanitizeUser(updatedUser),
+      });
+    }
+
     // Settings (Admin)
     if (method === 'GET' && pathname === '/api/dashboard/settings') {
       const user = requireAdmin(req, res);
@@ -1413,6 +1619,7 @@ async function handleRequest(req, res) {
         'invoice_expiry_minutes',
         'amount_tolerance',
         'allow_registration',
+        'require_active_plan',
       ];
       for (const k of allowedKeys) {
         if (body[k] !== undefined) {

@@ -151,6 +151,7 @@ const TAB_TITLES = {
   methods: 'পেমেন্ট মেথড (bKash / Nagad / Rocket / Upay)',
   links: 'হোস্টেড পেমেন্ট লিংক',
   api: 'API Keys ও Webhook লগ',
+  billing: 'প্রিমিয়াম প্ল্যান ও বিলিং',
   settings: 'গেটওয়ে সেটিংস',
 };
 
@@ -211,7 +212,14 @@ function enterDashboard() {
     el.style.display = isAdmin ? 'flex' : 'none';
   });
 
-  switchTab('overview');
+  const urlParams = new URLSearchParams(window.location.search);
+  const reqTab = urlParams.get('tab');
+  if (urlParams.get('subscribed') === '1') {
+    toast('✓ আপনার প্রিমিয়াম সাবস্ক্রিপশন পেমেন্ট সম্পন্ন হয়েছে!', 'success');
+  }
+  const allowedTabs = ['overview', 'transactions', 'sms', 'methods', 'links', 'api', 'billing', 'settings'];
+  const startTab = reqTab && allowedTabs.includes(reqTab) ? reqTab : 'overview';
+  switchTab(startTab);
 }
 
 function switchTab(tab) {
@@ -227,6 +235,7 @@ function switchTab(tab) {
   if (tab === 'methods') return renderMethods();
   if (tab === 'links') return renderLinks();
   if (tab === 'api') return renderApiKeys();
+  if (tab === 'billing') return renderBilling();
   if (tab === 'settings') return renderSettings();
 }
 
@@ -307,7 +316,22 @@ async function renderOverview() {
             )
             .join('');
 
+    const sub = data.user?.subscription || {};
+    const merchantPlanBanner =
+      data.user?.role !== 'admin'
+        ? sub.active
+          ? `<div class="card card-pad" style="margin-bottom: 18px; background: var(--accent-soft); border-color: var(--accent-border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+               <div><strong style="color: #065F46;">${esc(sub.plan_name)}</strong> <span style="font-size: 13px; color: #047857;">— বাকি আছে ${sub.days_remaining} দিন (মেয়াদ: ${esc(String(sub.expires_at || '').slice(0, 10))})</span></div>
+               <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('billing')">প্ল্যান রিনিউ / আপগ্রেড</button>
+             </div>`
+          : `<div class="card card-pad" style="margin-bottom: 18px; background: var(--warning-soft); border-color: #FDE68A; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+               <div><strong style="color: #92400E;">আপনার প্রিমিয়াম প্ল্যান সক্রিয় নেই</strong> <span style="font-size: 13px; color: #92400E;">— লাইভ API চালু করতে ১ মাস, ৬ মাস বা ১ বছরের প্রিমিয়াম প্ল্যান নিন।</span></div>
+               <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('billing')">প্রিমিয়াম প্ল্যান নিন →</button>
+             </div>`
+        : '';
+
     root.innerHTML = `
+      ${merchantPlanBanner}
       <div class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-label">আজকের আয় (Today)</div>
@@ -1214,7 +1238,312 @@ window.deleteKey = async function (id) {
 };
 
 // =========================================================================
-// TAB 7: SETTINGS
+// TAB 7: PREMIUM PLANS & BILLING (1 MONTH / 6 MONTHS / 1 YEAR)
+// =========================================================================
+async function renderBilling() {
+  const root = document.getElementById('pageContent');
+  root.innerHTML = `<div class="empty-state"><span class="spinner"></span> প্রিমিয়াম প্ল্যান লোড হচ্ছে...</div>`;
+
+  try {
+    const data = await api('/api/dashboard/billing');
+    const isAdmin = appState.user.role === 'admin';
+    const sub = data.subscription || {};
+    const plans = data.plans || [];
+    const history = data.history || [];
+    const merchants = data.merchants || [];
+
+    const historyRows =
+      history.length === 0
+        ? `<tr><td colspan="${isAdmin ? 6 : 5}" class="empty-state">এখনো কোনো প্রিমিয়াম সাবস্ক্রিপশন হিস্ট্রি নেই।</td></tr>`
+        : history
+            .map(
+              (h) => `
+                <tr>
+                  ${isAdmin ? `<td><div style="font-weight: 600;">${esc(h.user_name)}</div><div style="font-size: 12px; color: var(--ink-muted);">${esc(h.user_email)}</div></td>` : ''}
+                  <td><strong>${esc(h.plan_name)}</strong> <span class="badge badge-neutral">${h.duration_days} দিন</span></td>
+                  <td class="mono" style="font-weight: 700;">${fmtBdt(h.amount)}</td>
+                  <td class="mono" style="font-size: 12px;">${esc(String(h.starts_at || '').slice(0, 10))} → ${esc(String(h.expires_at || '').slice(0, 10))}</td>
+                  <td class="mono" style="font-size: 12px;">${esc(h.invoice_id || '—')}</td>
+                  <td>${statusBadge(h.status)}</td>
+                </tr>
+              `
+            )
+            .join('');
+
+    if (!isAdmin) {
+      // MERCHANT BILLING VIEW
+      const statusCardHtml = sub.active
+        ? `
+          <div class="card card-pad" style="margin-bottom: 22px; background: var(--accent-soft); border-color: var(--accent-border); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+            <div>
+              <span class="badge badge-success" style="margin-bottom: 6px;">Active Premium</span>
+              <h2 style="margin: 0; font-size: 20px; color: #065F46;">${esc(sub.plan_name)}</h2>
+              <p style="margin: 4px 0 0; font-size: 13.5px; color: #047857;">
+                মেয়াদ শেষ: <strong class="mono">${esc(String(sub.expires_at || '').slice(0, 10))}</strong> • বাকি আছে <strong>${sub.days_remaining} দিন</strong> • API Key লিমিট: <strong>${sub.max_api_keys > 0 ? sub.max_api_keys + 'টি' : 'আনলিমিটেড'}</strong>
+              </p>
+            </div>
+            <span class="badge badge-neutral">রিনিউ করলে বর্তমান মেয়াদের সাথে নতুন দিন যোগ হবে</span>
+          </div>
+        `
+        : `
+          <div class="card card-pad" style="margin-bottom: 22px; background: var(--warning-soft); border-color: #FDE68A; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+            <div>
+              <span class="badge badge-warning" style="margin-bottom: 6px;">No Active Premium</span>
+              <h2 style="margin: 0; font-size: 19px; color: #92400E;">আপনার কোনো প্রিমিয়াম প্ল্যান চালু নেই</h2>
+              <p style="margin: 4px 0 0; font-size: 13.5px; color: #92400E;">লাইভ চেকআউট API চালু রাখতে নিচ থেকে ১ মাস, ৬ মাস অথবা ১ বছরের প্রিমিয়াম প্ল্যান সাবস্ক্রাইব করুন।</p>
+            </div>
+          </div>
+        `;
+
+      const planCardsHtml = plans
+        .map((p) => {
+          const featured = p.code === 'half_yearly';
+          const feats = (p.features || [])
+            .map((f) => `<li style="display: flex; gap: 8px; font-size: 13.5px; color: var(--ink-secondary);"><span style="color: var(--accent); font-weight: 800;">✓</span><span>${esc(f)}</span></li>`)
+            .join('');
+          return `
+            <div class="card card-pad" style="display: flex; flex-direction: column; ${featured ? 'border-color: var(--accent); box-shadow: var(--shadow-md);' : ''}">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <h3 style="margin: 0; font-size: 18px;">${esc(p.bn_name)}</h3>
+                ${p.badge ? `<span class="badge ${featured ? 'badge-success' : 'badge-neutral'}">${esc(p.badge)}</span>` : ''}
+              </div>
+              <div style="font-size: 12.5px; color: var(--ink-muted); margin-top: 2px;">${esc(p.name)} • ${p.duration_days} দিন</div>
+              <div style="margin: 14px 0 6px; display: flex; align-items: baseline; gap: 6px;">
+                <span class="mono" style="font-size: 30px; font-weight: 800;">৳${Number(p.price).toLocaleString('en-BD')}</span>
+                <span style="font-size: 13px; color: var(--ink-muted);">/ ${p.duration_days} দিন</span>
+              </div>
+              <div style="font-size: 12.5px; color: var(--ink-muted); margin-bottom: 14px;">
+                ${p.max_api_keys > 0 ? `সর্বোচ্চ ${p.max_api_keys}টি API Key` : 'আনলিমিটেড API Key'}
+              </div>
+              <ul style="list-style: none; padding: 14px 0 0; margin: 0 0 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 9px; flex: 1;">
+                ${feats}
+              </ul>
+              <button type="button" class="btn ${featured ? 'btn-primary' : 'btn-dark'} btn-block" onclick="subscribeToPlan('${esc(p.code)}', this)">
+                ${sub.active ? 'রিনিউ / আপগ্রেড করুন →' : 'এখনই সাবস্ক্রাইব করুন →'}
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+
+      root.innerHTML = `
+        ${statusCardHtml}
+        <div class="plans-grid">${planCardsHtml}</div>
+        <div class="card">
+          <div class="card-header"><h2>আপনার সাবস্ক্রিপশন হিস্ট্রি</h2></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>প্ল্যান</th>
+                  <th>পরিমাণ</th>
+                  <th>মেয়াদ</th>
+                  <th>Invoice</th>
+                  <th>স্ট্যাটাস</th>
+                </tr>
+              </thead>
+              <tbody>${historyRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // ADMIN PREMIUM PLAN MANAGER + MERCHANT SUBSCRIPTIONS
+    const planEditorsHtml = plans
+      .map(
+        (p) => `
+          <form class="card card-pad plan-edit-form" data-code="${esc(p.code)}">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+              <div>
+                <strong style="font-size: 16px;">${esc(p.bn_name)}</strong>
+                <div class="mono" style="font-size: 11.5px; color: var(--ink-muted);">${esc(p.code)}</div>
+              </div>
+              <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer;">
+                <input type="checkbox" name="active" ${p.active ? 'checked' : ''} /> সক্রিয়
+              </label>
+            </div>
+
+            <div class="field">
+              <label>বাংলা নাম</label>
+              <input type="text" name="bn_name" class="input" value="${esc(p.bn_name)}" required />
+            </div>
+            <div class="field">
+              <label>ইংরেজি নাম</label>
+              <input type="text" name="name" class="input" value="${esc(p.name)}" required />
+            </div>
+            <div class="two-col" style="gap: 10px;">
+              <div class="field">
+                <label>দাম (BDT ৳)</label>
+                <input type="number" name="price" class="input mono" min="1" step="1" value="${Number(p.price)}" required />
+              </div>
+              <div class="field">
+                <label>মেয়াদ (দিন)</label>
+                <input type="number" name="duration_days" class="input mono" min="1" value="${Number(p.duration_days)}" required />
+              </div>
+            </div>
+            <div class="two-col" style="gap: 10px;">
+              <div class="field">
+                <label>ব্যাজ টেক্সট</label>
+                <input type="text" name="badge" class="input" value="${esc(p.badge)}" placeholder="যেমন: জনপ্রিয়" />
+              </div>
+              <div class="field">
+                <label>API Key লিমিট (0=আনলিমিটেড)</label>
+                <input type="number" name="max_api_keys" class="input mono" min="0" value="${Number(p.max_api_keys)}" />
+              </div>
+            </div>
+            <div class="field">
+              <label>ফিচার তালিকা (প্রতি লাইনে একটি)</label>
+              <textarea name="features_text" class="textarea" style="min-height: 110px; font-size: 12.5px;">${esc((p.features || []).join('\n'))}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">প্ল্যান সেভ করুন</button>
+          </form>
+        `
+      )
+      .join('');
+
+    const merchantsRows =
+      merchants.length === 0
+        ? `<tr><td colspan="4" class="empty-state">এখনো কোনো মার্চেন্ট রেজিস্ট্রেশন করেনি।</td></tr>`
+        : merchants
+            .map((m) => {
+              const ms = m.subscription || {};
+              return `
+                <tr>
+                  <td>
+                    <div style="font-weight: 700;">${esc(m.name)}</div>
+                    <div style="font-size: 12px; color: var(--ink-muted);">${esc(m.email)}</div>
+                  </td>
+                  <td>
+                    ${ms.active ? `<span class="badge badge-success">${esc(ms.plan_name)} (${ms.days_remaining} দিন বাকি)</span>` : `<span class="badge badge-neutral">কোনো প্ল্যান নেই</span>`}
+                  </td>
+                  <td class="mono" style="font-size: 12px;">${ms.expires_at ? esc(String(ms.expires_at).slice(0, 10)) : '—'}</td>
+                  <td>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                      <button type="button" class="btn btn-outline btn-sm" onclick="grantMerchantPlan(${m.id}, 'monthly')">+১ মাস</button>
+                      <button type="button" class="btn btn-outline btn-sm" onclick="grantMerchantPlan(${m.id}, 'half_yearly')">+৬ মাস</button>
+                      <button type="button" class="btn btn-primary btn-sm" onclick="grantMerchantPlan(${m.id}, 'yearly')">+১ বছর</button>
+                      ${ms.active ? `<button type="button" class="btn btn-danger btn-sm" onclick="grantMerchantPlan(${m.id}, 'revoke')">বাতিল</button>` : ''}
+                    </div>
+                  </td>
+                </tr>
+              `;
+            })
+            .join('');
+
+    root.innerHTML = `
+      <div style="margin-bottom: 14px;">
+        <h2 style="margin: 0 0 4px; font-size: 16.5px;">১ মাস, ৬ মাস ও ১ বছরের প্রিমিয়াম প্ল্যান এডিটর</h2>
+        <p class="help-text" style="margin: 0;">এখান থেকে দাম বা ফিচার পরিবর্তন করলেই ল্যান্ডিং পেজ এবং মার্চেন্ট বিলিং পেজে সাথে সাথে আপডেট হয়ে যাবে।</p>
+      </div>
+      <div class="plans-grid">${planEditorsHtml}</div>
+
+      <div class="card" style="margin-bottom: 22px;">
+        <div class="card-header">
+          <h2>মার্চেন্ট সাবস্ক্রিপশন ম্যানেজমেন্ট</h2>
+          <span class="badge badge-info">${merchants.length} মার্চেন্ট</span>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>মার্চেন্ট</th>
+                <th>বর্তমান প্রিমিয়াম স্ট্যাটাস</th>
+                <th>মেয়াদ শেষ</th>
+                <th>ম্যানুয়াল অ্যাক্টিভেট / এক্সটেন্ড</th>
+              </tr>
+            </thead>
+            <tbody>${merchantsRows}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>সকল প্রিমিয়াম সাবস্ক্রিপশন হিস্ট্রি</h2></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>মার্চেন্ট</th>
+                <th>প্ল্যান</th>
+                <th>পরিমাণ</th>
+                <th>মেয়াদ</th>
+                <th>Invoice</th>
+                <th>স্ট্যাটাস</th>
+              </tr>
+            </thead>
+            <tbody>${historyRows}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    document.querySelectorAll('.plan-edit-form').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = form.dataset.code;
+        const fd = new FormData(form);
+        try {
+          await api(`/api/dashboard/plans/${encodeURIComponent(code)}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+              bn_name: fd.get('bn_name'),
+              name: fd.get('name'),
+              price: Number(fd.get('price')),
+              duration_days: Number(fd.get('duration_days')),
+              badge: fd.get('badge'),
+              max_api_keys: Number(fd.get('max_api_keys') || 0),
+              features_text: fd.get('features_text'),
+              active: form.querySelector('[name="active"]').checked,
+            }),
+          });
+          toast(`${fd.get('bn_name')} সফলভাবে আপডেট হয়েছে!`, 'success');
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    });
+  } catch (err) {
+    root.innerHTML = `<div class="card card-pad" style="color: var(--danger);">${esc(err.message)}</div>`;
+  }
+}
+
+window.subscribeToPlan = async function (planCode, btnEl) {
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<span class="spinner"></span> চেকআউট তৈরি হচ্ছে...';
+  }
+  try {
+    const res = await api('/api/dashboard/subscription/checkout', {
+      method: 'POST',
+      body: JSON.stringify({ plan_code: planCode }),
+    });
+    window.location.href = res.payment_url;
+  } catch (err) {
+    toast(err.message, 'error');
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = 'এখনই সাবস্ক্রাইব করুন →';
+    }
+  }
+};
+
+window.grantMerchantPlan = async function (userId, planCode) {
+  try {
+    const res = await api(`/api/dashboard/merchants/${userId}/plan`, {
+      method: 'POST',
+      body: JSON.stringify({ plan_code: planCode }),
+    });
+    toast(res.message || 'আপডেট হয়েছে', 'success');
+    renderBilling();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+};
+
+// =========================================================================
+// TAB 8: SETTINGS
 // =========================================================================
 async function renderSettings() {
   const root = document.getElementById('pageContent');
@@ -1281,6 +1610,12 @@ async function renderSettings() {
             </label>
           </div>
 
+          <div class="field">
+            <label style="justify-content: flex-start; gap: 8px; cursor: pointer;">
+              <input type="checkbox" name="require_active_plan" ${st.require_active_plan === '1' ? 'checked' : ''} /> মার্চেন্ট চেকআউট API-এর জন্য সক্রিয় প্রিমিয়াম প্ল্যান বাধ্যতামূলক করুন
+            </label>
+          </div>
+
           <button type="submit" class="btn btn-primary">সেটিংস সংরক্ষণ করুন</button>
         </form>
       `;
@@ -1325,6 +1660,7 @@ async function renderSettings() {
             invoice_expiry_minutes: fd.get('invoice_expiry_minutes'),
             amount_tolerance: fd.get('amount_tolerance'),
             allow_registration: gForm.querySelector('[name="allow_registration"]').checked ? '1' : '0',
+            require_active_plan: gForm.querySelector('[name="require_active_plan"]').checked ? '1' : '0',
           }),
         });
         toast('গেটওয়ে সেটিংস সংরক্ষিত হয়েছে!', 'success');

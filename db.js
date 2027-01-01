@@ -152,7 +152,53 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_webhook_invoice ON webhook_logs(invoice_id);
+
+  CREATE TABLE IF NOT EXISTS subscription_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    bn_name TEXT NOT NULL,
+    duration_days INTEGER NOT NULL,
+    price REAL NOT NULL,
+    badge TEXT DEFAULT '',
+    max_api_keys INTEGER NOT NULL DEFAULT 0,
+    features_json TEXT NOT NULL DEFAULT '[]',
+    active INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    plan_code TEXT NOT NULL,
+    plan_name TEXT NOT NULL,
+    duration_days INTEGER NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    invoice_id TEXT DEFAULT '',
+    starts_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_subscriptions_user ON subscriptions(user_id);
 `);
+
+// Safe migration for existing SQLite databases missing user plan columns
+const userCols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+if (!userCols.has('plan_code')) {
+  db.exec("ALTER TABLE users ADD COLUMN plan_code TEXT NOT NULL DEFAULT 'free'");
+}
+if (!userCols.has('plan_name')) {
+  db.exec("ALTER TABLE users ADD COLUMN plan_name TEXT NOT NULL DEFAULT 'Free'");
+}
+if (!userCols.has('plan_expires_at')) {
+  db.exec("ALTER TABLE users ADD COLUMN plan_expires_at TEXT DEFAULT ''");
+}
+if (!userCols.has('subscription_status')) {
+  db.exec("ALTER TABLE users ADD COLUMN subscription_status TEXT NOT NULL DEFAULT 'inactive'");
+}
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -205,6 +251,7 @@ function seedInitialData() {
     invoice_expiry_minutes: '30',
     amount_tolerance: '1',
     allow_registration: '1',
+    require_active_plan: '1',
   };
 
   const insertSetting = db.prepare(
@@ -220,9 +267,79 @@ function seedInitialData() {
   let admin = db.prepare('SELECT * FROM users WHERE role = ? LIMIT 1').get('admin');
   if (!admin) {
     const res = db
-      .prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)')
-      .run('NiloyPay Admin', adminEmail, hashPassword(adminPass), 'admin');
+      .prepare(
+        "INSERT INTO users (name, email, password_hash, role, plan_code, plan_name, subscription_status) VALUES (?, ?, ?, 'admin', 'admin_unlimited', 'Admin Unlimited', 'active')"
+      )
+      .run('NiloyPay Admin', adminEmail, hashPassword(adminPass));
     admin = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(res.lastInsertRowid));
+  } else if (admin.subscription_status !== 'active') {
+    db.prepare(
+      "UPDATE users SET plan_code = 'admin_unlimited', plan_name = 'Admin Unlimited', subscription_status = 'active' WHERE id = ?"
+    ).run(admin.id);
+  }
+
+  // Seed 3 Premium Subscription Plans: 1 Month, 6 Months, 1 Year
+  const planCount = db.prepare('SELECT COUNT(*) AS cnt FROM subscription_plans').get().cnt;
+  if (planCount === 0) {
+    const insertPlan = db.prepare(`
+      INSERT INTO subscription_plans (
+        code, name, bn_name, duration_days, price, badge, max_api_keys, features_json, active, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+    `);
+
+    insertPlan.run(
+      'monthly',
+      '1 Month Premium',
+      '১ মাস প্রিমিয়াম',
+      30,
+      299,
+      'মাসিক প্যাক',
+      2,
+      JSON.stringify([
+        '৩০ দিন সম্পূর্ণ প্রিমিয়াম অ্যাক্সেস',
+        'bKash, Nagad, Rocket ও Upay অটো ভেরিফিকেশন',
+        'সর্বোচ্চ ২টি ওয়েবসাইট / API Key',
+        'Android Gateway APK অটো SMS সিঙ্ক',
+        'আনলিমিটেড ট্রানজেকশন ও ০% চার্জ',
+      ]),
+      1
+    );
+
+    insertPlan.run(
+      'half_yearly',
+      '6 Months Premium',
+      '৬ মাস প্রিমিয়াম',
+      180,
+      1499,
+      'জনপ্রিয় • ১৬% সাশ্রয়',
+      10,
+      JSON.stringify([
+        '১৮০ দিন নিরবচ্ছিন্ন প্রিমিয়াম অ্যাক্সেস',
+        'সর্বোচ্চ ১০টি ওয়েবসাইট / API Key',
+        'UddoktaPay v2 API ও অটো Webhook রিট্রাই',
+        'আনলিমিটেড পেমেন্ট লিংক ও ইনভয়েস',
+        'প্রায়োরিটি WhatsApp সাপোর্ট',
+      ]),
+      2
+    );
+
+    insertPlan.run(
+      'yearly',
+      '1 Year Premium',
+      '১ বছর প্রিমিয়াম',
+      365,
+      2699,
+      'সেরা ভ্যালু • ২৫% সাশ্রয়',
+      0,
+      JSON.stringify([
+        '৩৬৫ দিন ফুল প্রিমিয়াম অ্যাক্সেস',
+        'আনলিমিটেড ওয়েবসাইট / API Key',
+        'আনলিমিটেড ট্রানজেকশন, লিংক ও Webhook',
+        'Android Gateway APK + ফ্রি আপডেট',
+        'ডেডিকেটেড VIP WhatsApp সাপোর্ট',
+      ]),
+      3
+    );
   }
 
   // Seed 4 Bangladeshi MFS payment methods
@@ -328,6 +445,120 @@ function seedInitialData() {
 
 seedInitialData();
 
+function getPlans({ onlyActive = false } = {}) {
+  const sql = onlyActive
+    ? 'SELECT * FROM subscription_plans WHERE active = 1 ORDER BY sort_order ASC'
+    : 'SELECT * FROM subscription_plans ORDER BY sort_order ASC';
+  return db
+    .prepare(sql)
+    .all()
+    .map((p) => {
+      let features = [];
+      try {
+        features = JSON.parse(p.features_json || '[]');
+      } catch {
+        features = [];
+      }
+      return {
+        ...p,
+        price: Number(p.price || 0),
+        duration_days: Number(p.duration_days || 30),
+        max_api_keys: Number(p.max_api_keys || 0),
+        active: Boolean(p.active),
+        features,
+      };
+    });
+}
+
+function getUserPlanInfo(user) {
+  if (!user) {
+    return {
+      active: false,
+      is_admin: false,
+      plan_code: 'free',
+      plan_name: 'Free',
+      expires_at: '',
+      days_remaining: 0,
+      max_api_keys: 1,
+    };
+  }
+  if (user.role === 'admin') {
+    return {
+      active: true,
+      is_admin: true,
+      plan_code: 'admin_unlimited',
+      plan_name: 'Admin Unlimited',
+      expires_at: '',
+      days_remaining: 99999,
+      max_api_keys: 0,
+    };
+  }
+
+  const expMs = user.plan_expires_at ? new Date(user.plan_expires_at).getTime() : 0;
+  const now = Date.now();
+  const isActive = user.subscription_status === 'active' && expMs > now;
+  const daysRemaining = isActive ? Math.max(1, Math.ceil((expMs - now) / (86400 * 1000))) : 0;
+
+  let maxApiKeys = 1;
+  if (isActive && user.plan_code) {
+    const planRow = db
+      .prepare('SELECT max_api_keys FROM subscription_plans WHERE code = ?')
+      .get(user.plan_code);
+    if (planRow) maxApiKeys = Number(planRow.max_api_keys || 0);
+  }
+
+  return {
+    active: isActive,
+    is_admin: false,
+    plan_code: user.plan_code || 'free',
+    plan_name: user.plan_name || 'Free',
+    expires_at: user.plan_expires_at || '',
+    days_remaining: daysRemaining,
+    max_api_keys: maxApiKeys,
+  };
+}
+
+function activateUserSubscription({ userId, planCode, planName, durationDays, amount = 0, invoiceId = '' }) {
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  if (!user) throw new Error('User not found');
+
+  const days = Math.max(1, Number(durationDays || 30));
+  const now = Date.now();
+  const currentExpMs = user.plan_expires_at ? new Date(user.plan_expires_at).getTime() : 0;
+  // Stack duration cleanly if user is renewing an already-active plan
+  const baseMs = user.subscription_status === 'active' && currentExpMs > now ? currentExpMs : now;
+  const startsAt = new Date(baseMs).toISOString();
+  const expiresAt = new Date(baseMs + days * 86400 * 1000).toISOString();
+
+  db.prepare(`
+    UPDATE users
+    SET plan_code = ?,
+        plan_name = ?,
+        plan_expires_at = ?,
+        subscription_status = 'active'
+    WHERE id = ?
+  `).run(planCode, planName, expiresAt, userId);
+
+  db.prepare(`
+    INSERT INTO subscriptions (user_id, plan_code, plan_name, duration_days, amount, invoice_id, starts_at, expires_at, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE')
+  `).run(userId, planCode, planName, days, Number(amount || 0), String(invoiceId || ''), startsAt, expiresAt);
+
+  return db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+}
+
+function revokeUserSubscription(userId) {
+  db.prepare(`
+    UPDATE users
+    SET plan_code = 'free',
+        plan_name = 'Free',
+        plan_expires_at = '',
+        subscription_status = 'inactive'
+    WHERE id = ? AND role != 'admin'
+  `).run(userId);
+  db.prepare("UPDATE subscriptions SET status = 'CANCELLED' WHERE user_id = ? AND status = 'ACTIVE'").run(userId);
+}
+
 module.exports = {
   db,
   DB_PATH,
@@ -337,4 +568,8 @@ module.exports = {
   generateSmsToken,
   getSettings,
   setSetting,
+  getPlans,
+  getUserPlanInfo,
+  activateUserSubscription,
+  revokeUserSubscription,
 };

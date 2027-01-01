@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { db, verifyPassword } = require('./db');
+const { db, verifyPassword, getUserPlanInfo } = require('./db');
 
 const COOKIE_NAME = 'niloypay_sid';
 const SESSION_DAYS = 7;
@@ -52,7 +52,9 @@ function getSessionUser(req) {
 
   const row = db
     .prepare(
-      `SELECT u.id, u.name, u.email, u.role, u.status, u.created_at, s.expires_at
+      `SELECT u.id, u.name, u.email, u.role, u.status, u.created_at,
+              u.plan_code, u.plan_name, u.plan_expires_at, u.subscription_status,
+              s.expires_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = ?`
@@ -66,14 +68,7 @@ function getSessionUser(req) {
   }
   if (row.status !== 'active') return null;
 
-  return {
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    role: row.role,
-    status: row.status,
-    created_at: row.created_at,
-  };
+  return sanitizeUser(row);
 }
 
 function destroySession(req) {
@@ -101,7 +96,9 @@ function authenticateApiKey(req) {
 
   const keyRow = db
     .prepare(
-      `SELECT k.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role, u.status AS owner_status
+      `SELECT k.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role, u.status AS owner_status,
+              u.plan_code AS owner_plan_code, u.plan_name AS owner_plan_name,
+              u.plan_expires_at AS owner_plan_expires_at, u.subscription_status AS owner_subscription_status
        FROM api_keys k
        JOIN users u ON u.id = k.user_id
        WHERE k.api_key = ? AND k.status = 'active'`
@@ -113,6 +110,14 @@ function authenticateApiKey(req) {
   db.prepare(
     "UPDATE api_keys SET request_count = request_count + 1, last_used_at = datetime('now') WHERE id = ?"
   ).run(keyRow.id);
+
+  keyRow.owner_subscription = getUserPlanInfo({
+    role: keyRow.owner_role,
+    plan_code: keyRow.owner_plan_code,
+    plan_name: keyRow.owner_plan_name,
+    plan_expires_at: keyRow.owner_plan_expires_at,
+    subscription_status: keyRow.owner_subscription_status,
+  });
 
   return keyRow;
 }
@@ -126,6 +131,11 @@ function sanitizeUser(u) {
     role: u.role,
     status: u.status,
     created_at: u.created_at,
+    plan_code: u.plan_code || 'free',
+    plan_name: u.plan_name || 'Free',
+    plan_expires_at: u.plan_expires_at || '',
+    subscription_status: u.subscription_status || 'inactive',
+    subscription: getUserPlanInfo(u),
   };
 }
 
