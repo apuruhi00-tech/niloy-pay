@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment Link — NiloyPay</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="description" content="Pay securely via bKash, Nagad, Rocket, or Upay using a NiloyPay hosted payment link." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      background:
+        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(5, 150, 105, 0.07), transparent 65%),
+        var(--bg-canvas);
+    }
+    .paylink-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-lg);
+      padding: 28px;
+    }
+    .paylink-amount-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin: 16px 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <main class="paylink-card" id="paylinkCard">
+    <div style="text-align: center; padding: 28px 0; color: var(--ink-muted);">
+      <span class="spinner"></span>
+      <p style="margin-top: 10px;">পেমেন্ট লিংক লোড হচ্ছে...</p>
+    </div>
+  </main>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script>
+    const slug = window.location.pathname.split('/').filter(Boolean).pop();
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, type = '') {
+      const stack = document.getElementById('toastStack');
+      const el = document.createElement('div');
+      el.className = `toast ${type ? 'toast-' + type : ''}`;
+      el.textContent = msg;
+      stack.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    async function init() {
+      const card = document.getElementById('paylinkCard');
+      try {
+        const res = await fetch(`/api/link/${encodeURIComponent(slug)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'পেমেন্ট লিংক পাওয়া যায়নি');
+
+        const { link, brand } = data;
+        document.title = `${link.title} — ${brand.name}`;
+
+        card.innerHTML = `
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;">
+            <a href="/" class="brand">
+              <span class="brand-icon">${escapeHtml(brand.name.charAt(0).toUpperCase())}</span>
+              <span>${escapeHtml(brand.name)}</span>
+            </a>
+            <span class="badge badge-success">Verified Link</span>
+          </div>
+
+          <h1 style="margin: 0 0 6px; font-size: 21px; letter-spacing: -0.02em;">${escapeHtml(link.title)}</h1>
+          ${link.description ? `<p style="margin: 0; font-size: 14px; color: var(--ink-secondary);">${escapeHtml(link.description)}</p>` : ''}
+
+          <form id="paylinkForm" style="margin-top: 20px;">
+            ${link.allow_custom_amount ? `
+              <div class="field">
+                <label for="plAmount">টাকার পরিমাণ (BDT ৳)</label>
+                <input type="number" id="plAmount" class="input mono" value="${link.amount > 0 ? link.amount : ''}" min="1" step="0.01" placeholder="যেমন: 500" required />
+              </div>
+            ` : `
+              <div class="paylink-amount-box">
+                <span style="font-size: 13px; color: var(--ink-secondary); font-weight: 600;">নির্ধারিত পরিমাণ</span>
+                <span class="mono" style="font-size: 22px; font-weight: 700; color: var(--ink-primary);">৳${Number(link.amount).toLocaleString('en-BD', { minimumFractionDigits: 2 })}</span>
+              </div>
+            `}
+
+            <div class="field">
+              <label for="plName">আপনার নাম</label>
+              <input type="text" id="plName" class="input" placeholder="পূর্ণ নাম লিখুন" required />
+            </div>
+            <div class="field">
+              <label for="plEmail">ইমেইল</label>
+              <input type="email" id="plEmail" class="input" placeholder="you@example.com" required />
+            </div>
+            <div class="field">
+              <label for="plPhone">মোবাইল নম্বর (ঐচ্ছিক)</label>
+              <input type="tel" id="plPhone" class="input mono" placeholder="017XXXXXXXX" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="plSubmitBtn">
+              পেমেন্ট শুরু করুন →
+            </button>
+          </form>
+        `;
+
+        document.getElementById('paylinkForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = document.getElementById('plSubmitBtn');
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner"></span> চেকআউট তৈরি হচ্ছে...';
+          try {
+            const payload = {
+              full_name: document.getElementById('plName').value.trim(),
+              email: document.getElementById('plEmail').value.trim(),
+              phone: document.getElementById('plPhone').value.trim(),
+            };
+            if (link.allow_custom_amount) {
+              payload.amount = Number(document.getElementById('plAmount').value);
+            }
+            const r = await fetch(`/api/link/${encodeURIComponent(slug)}/checkout`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error || 'Checkout failed');
+            window.location.href = d.payment_url;
+          } catch (err) {
+            showToast(err.message, 'error');
+            btn.disabled = false;
+            btn.textContent = 'পেমেন্ট শুরু করুন →';
+          }
+        });
+      } catch (err) {
+        card.innerHTML = `
+          <div style="text-align: center; padding: 20px 0;">
+            <h1 style="margin: 0 0 8px; font-size: 20px;">পেমেন্ট লিংক পাওয়া যায়নি</h1>
+            <p style="margin: 0 0 20px; color: var(--ink-secondary); font-size: 14px;">${escapeHtml(err.message)}</p>
+            <a href="/" class="btn btn-outline">হোমপেজে ফিরে যান</a>
+          </div>
+        `;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

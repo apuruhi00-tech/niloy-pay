@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secure Checkout — NiloyPay</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="description" content="Complete your bKash, Nagad, Rocket, or Upay payment securely via NiloyPay Hosted Checkout." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      background:
+        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(5, 150, 105, 0.07), transparent 65%),
+        var(--bg-canvas);
+    }
+
+    .checkout-shell {
+      width: 100%;
+      max-width: 470px;
+    }
+
+    .checkout-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .checkout-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #FCFDFE;
+    }
+
+    .header-meta {
+      text-align: right;
+    }
+
+    .invoice-tag {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+      display: block;
+    }
+
+    .expiry-tag {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--warning);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .amount-strip {
+      padding: 18px 24px;
+      background: var(--ink-primary);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .amount-label {
+      font-size: 12px;
+      color: #94A3B8;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .amount-value {
+      font-family: var(--font-mono);
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .amount-copy {
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .amount-copy:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .checkout-body {
+      padding: 24px;
+    }
+
+    .step-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 0 0 12px;
+    }
+
+    .mfs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .mfs-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: left;
+    }
+
+    .mfs-option:hover {
+      border-color: var(--border-strong);
+      background: #FAFCFF;
+    }
+
+    .mfs-option.selected {
+      border-color: var(--method-color, var(--accent));
+      background: var(--bg-surface);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--method-color, #059669) 14%, transparent);
+    }
+
+    .mfs-badge-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mfs-option strong {
+      display: block;
+      font-size: 14px;
+      color: var(--ink-primary);
+      line-height: 1.2;
+    }
+
+    .mfs-option span {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Payment Account Instruction Box */
+    .account-box {
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+
+    .account-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .account-number-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .account-number {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--ink-primary);
+    }
+
+    .instruction-text {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+    }
+
+    .ussd-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .ussd-pill code {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    /* Status / Waiting / Receipt Panels */
+    .state-panel {
+      text-align: center;
+      padding: 12px 4px;
+    }
+
+    .state-icon {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      margin: 0 auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 800;
+    }
+
+    .state-icon.waiting {
+      background: var(--warning-soft);
+      color: var(--warning);
+      border: 1px solid #FDE68A;
+    }
+
+    .state-icon.success {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .state-icon.error {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid #FECACA;
+    }
+
+    .receipt-table {
+      width: 100%;
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      text-align: left;
+      font-size: 13.5px;
+    }
+
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+
+    .receipt-row:last-child {
+      border-bottom: none;
+    }
+
+    .receipt-row span:first-child {
+      color: var(--ink-muted);
+    }
+
+    .receipt-row span:last-child {
+      font-weight: 600;
+      color: var(--ink-primary);
+      text-align: right;
+    }
+
+    .demo-sim-box {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--info-soft);
+      border: 1px solid #BAE6FD;
+      text-align: left;
+    }
+
+    .demo-sim-box strong {
+      display: block;
+      font-size: 13px;
+      color: #075985;
+      margin-bottom: 4px;
+    }
+
+    .demo-sim-box p {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      color: #0369A1;
+    }
+
+    .checkout-footer {
+      padding: 14px 24px;
+      border-top: 1px solid var(--border);
+      background: #FCFDFE;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .checkout-footer a:hover {
+      color: var(--ink-primary);
+      text-decoration: underline;
+    }
+
+    .err-alert {
+      background: var(--danger-soft);
+      border: 1px solid #FECACA;
+      color: #991B1B;
+      padding: 10px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .checkout-card { box-shadow: none; border: 1px solid #CBD5E1; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="checkout-shell">
+    <div class="checkout-card" id="checkoutCard">
+      <div class="checkout-header">
+        <a href="/" class="brand">
+          <span class="brand-icon" id="brandIcon">N</span>
+          <div>
+            <span id="brandName" style="display: block; font-size: 16px; line-height: 1.15;">NiloyPay</span>
+            <span style="font-size: 11.5px; font-weight: 500; color: var(--ink-muted);">Secure MFS Checkout</span>
+          </div>
+        </a>
+        <div class="header-meta">
+          <span class="invoice-tag" id="invoiceIdTag">Loading...</span>
+          <span class="expiry-tag" id="expiryTimer"></span>
+        </div>
+      </div>
+
+      <div class="amount-strip" id="amountStrip">
+        <div>
+          <span class="amount-label" id="productLabel">মোট পরিশোধযোগ্য টাকা</span>
+          <span class="amount-value" id="payableAmount">৳0.00</span>
+          <span id="feeNote" style="display: block; font-size: 11.5px; color: #CBD5E1;"></span>
+        </div>
+        <button type="button" class="amount-copy no-print" id="copyAmountBtn">টাকা কপি</button>
+      </div>
+
+      <div class="checkout-body" id="checkoutBody">
+        <div style="text-align: center; padding: 36px 0; color: var(--ink-muted);">
+          <span class="spinner"></span>
+          <p style="margin-top: 12px; font-size: 14px;">ইনভয়েস লোড হচ্ছে...</p>
+        </div>
+      </div>
+
+      <div class="checkout-footer no-print">
+        <span id="supportLinkWrap">সুরক্ষিত পেমেন্ট গেটওয়ে</span>
+        <button type="button" id="cancelPayBtn" style="background: none; border: none; color: var(--ink-muted); cursor: pointer; font-weight: 600;">
+          বাতিল করুন
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script>
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    const invoiceId = pathParts[pathParts.length - 1];
+
+    let state = {
+      invoice: null,
+      brand: null,
+      methods: [],
+      selectedCode: 'bkash',
+      pollTimer: null,
+      countdownTimer: null,
+      redirectTimer: null,
+    };
+
+    const MFS_MONOGRAMS = {
+      bkash: 'bK',
+      nagad: 'ন',
+      rocket: 'R',
+      upay: 'উ',
+    };
+
+    function formatBdt(n) {
+      return '৳' + Number(n || 0).toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, type = '') {
+      const stack = document.getElementById('toastStack');
+      const el = document.createElement('div');
+      el.className = `toast ${type ? 'toast-' + type : ''}`;
+      el.textContent = msg;
+      stack.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    async function copyText(text, label) {
+      try {
+        await navigator.clipboard.writeText(String(text));
+        showToast(`${label} কপি হয়েছে`, 'success');
+      } catch {
+        showToast('কপি করা যায়নি', 'error');
+      }
+    }
+
+    function getSelectedMethod() {
+      return state.methods.find((m) => m.code === state.selectedCode) || state.methods[0] || null;
+    }
+
+    function getPayableWithFee() {
+      const inv = state.invoice;
+      if (!inv) return { amount: 0, fee: 0, total: 0 };
+      if (inv.status === 'COMPLETED' || inv.status === 'SUBMITTED') {
+        return { amount: inv.amount, fee: inv.fee, total: inv.charged_amount };
+      }
+      const m = getSelectedMethod();
+      const feePct = m ? Number(m.fee_percent || 0) : 0;
+      const fee = Math.round(inv.amount * (feePct / 100) * 100) / 100;
+      return { amount: inv.amount, fee, total: Math.round((inv.amount + fee) * 100) / 100 };
+    }
+
+    function updateHeaderAndAmount() {
+      const { invoice, brand } = state;
+      if (!invoice) return;
+
+      if (brand) {
+        document.getElementById('brandName').textContent = brand.name;
+        document.getElementById('brandIcon').textContent = brand.name.charAt(0).toUpperCase();
+        document.title = `Checkout ${invoice.invoice_id} — ${brand.name}`;
+        if (brand.accent_color) {
+          document.documentElement.style.setProperty('--accent', brand.accent_color);
+        }
+        if (brand.support_whatsapp) {
+          const wa = brand.support_whatsapp.replace(/\D/g, '');
+          const waNum = wa.startsWith('88') ? wa : '88' + wa;
+          document.getElementById('supportLinkWrap').innerHTML =
+            `সাহায্য প্রয়োজন? <a href="https://wa.me/${waNum}" target="_blank" rel="noopener" style="color: var(--accent); font-weight: 600;">WhatsApp সাপোর্ট</a>`;
+        }
+      }
+
+      document.getElementById('invoiceIdTag').textContent = invoice.invoice_id;
+      document.getElementById('productLabel').textContent =
+        invoice.product_label || `${invoice.full_name} — পরিশোধযোগ্য টাকা`;
+
+      const calc = getPayableWithFee();
+      document.getElementById('payableAmount').textContent = formatBdt(calc.total);
+      document.getElementById('feeNote').textContent =
+        calc.fee > 0 ? `মূল টাকা ${formatBdt(calc.amount)} + গেটওয়ে ফি ${formatBdt(calc.fee)}` : '';
+
+      document.getElementById('copyAmountBtn').onclick = () => copyText(calc.total.toFixed(2), 'টাকার পরিমাণ');
+    }
+
+    function startExpiryCountdown() {
+      if (state.countdownTimer) clearInterval(state.countdownTimer);
+      const timerEl = document.getElementById('expiryTimer');
+      const inv = state.invoice;
+      if (!inv || !inv.expires_at || inv.status === 'COMPLETED' || inv.status === 'CANCELLED' || inv.status === 'EXPIRED') {
+        timerEl.textContent = '';
+        return;
+      }
+
+      const tick = () => {
+        const diff = Math.max(0, Math.floor((new Date(inv.expires_at).getTime() - Date.now()) / 1000));
+        const mins = Math.floor(diff / 60);
+        const secs = diff % 60;
+        timerEl.textContent = diff > 0 ? `মেয়াদ: ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}` : 'মেয়াদ শেষ';
+        if (diff === 0 && inv.status === 'PENDING') {
+          clearInterval(state.countdownTimer);
+          loadInvoice();
+        }
+      };
+      tick();
+      state.countdownTimer = setInterval(tick, 1000);
+    }
+
+    function renderPendingForm() {
+      const bodyEl = document.getElementById('checkoutBody');
+      const m = getSelectedMethod();
+      const inv = state.invoice;
+
+      if (!m) {
+        bodyEl.innerHTML = `<div class="state-panel"><p>বর্তমানে কোনো পেমেন্ট মেথড সক্রিয় নেই।</p></div>`;
+        return;
+      }
+
+      const methodsHtml = state.methods
+        .map((item) => {
+          const selected = item.code === m.code ? 'selected' : '';
+          return `
+            <button type="button" class="mfs-option ${selected}" data-code="${escapeHtml(item.code)}" style="--method-color: ${escapeHtml(item.logo_color)};">
+              <span class="mfs-badge-icon" style="background: ${escapeHtml(item.logo_color)};">${MFS_MONOGRAMS[item.code] || item.display_name.charAt(0)}</span>
+              <div>
+                <strong>${escapeHtml(item.display_name)}</strong>
+                <span>${escapeHtml(item.bn_name)}</span>
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+
+      bodyEl.innerHTML = `
+        <div class="err-alert" id="formErr"></div>
+        <h2 class="step-title">১. পেমেন্ট মেথড নির্বাচন করুন</h2>
+        <div class="mfs-grid">${methodsHtml}</div>
+
+        <h2 class="step-title">২. নিচের নম্বরে টাকা পাঠান</h2>
+        <div class="account-box">
+          <div class="account-top">
+            <span class="mfs-pill mfs-${escapeHtml(m.code)}">${escapeHtml(m.display_name)}</span>
+            <span class="badge badge-neutral">${escapeHtml(m.account_type)}</span>
+          </div>
+          <div class="account-number-row">
+            <span class="account-number" id="targetAcctNum">${escapeHtml(m.account_number)}</span>
+            <button type="button" class="btn btn-outline btn-sm" id="copyAcctBtn">নম্বর কপি</button>
+          </div>
+          <p class="instruction-text">${escapeHtml(m.instructions)}</p>
+          ${m.ussd_code ? `<div class="ussd-pill">USSD ডায়াল কোড: <code>${escapeHtml(m.ussd_code)}</code></div>` : ''}
+        </div>
+
+        <h2 class="step-title">৩. ট্রানজেকশন তথ্য ভেরিফাই করুন</h2>
+        <form id="verifyForm">
+          <div class="field">
+            <label for="senderPhone">যে নম্বর থেকে টাকা পাঠিয়েছেন</label>
+            <input type="tel" id="senderPhone" class="input mono" placeholder="017XXXXXXXX" value="${escapeHtml(inv.sender_number || '')}" required />
+          </div>
+          <div class="field">
+            <label for="trxInput">Transaction ID (TrxID / TxnID)</label>
+            <input type="text" id="trxInput" class="input mono" style="text-transform: uppercase;" placeholder="যেমন: BKA9X2M4P1" value="${escapeHtml(inv.transaction_id || '')}" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block btn-lg" id="submitVerifyBtn">
+            পেমেন্ট ভেরিফাই করুন
+          </button>
+        </form>
+
+        ${inv.is_demo ? `
+          <div class="demo-sim-box">
+            <strong>ডেমো টেস্টার (Sandbox Mode)</strong>
+            <p>বাস্তব টাকা না পাঠিয়েই অটো SMS ভেরিফিকেশন দেখতে নিচের বাটনে ক্লিক করুন — এটি একটি আসল ${escapeHtml(m.display_name)} SMS ফরওয়ার্ড করে সাথে সাথে ভেরিফাই করে দেবে।</p>
+            <button type="button" class="btn btn-dark btn-sm btn-block" id="demoInstantSimBtn">
+              ১ ক্লিকে ডেমো ${escapeHtml(m.display_name)} SMS পাঠিয়ে টেস্ট করুন
+            </button>
+          </div>
+        ` : ''}
+      `;
+
+      bodyEl.querySelectorAll('.mfs-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedCode = btn.dataset.code;
+          updateHeaderAndAmount();
+          renderPendingForm();
+        });
+      });
+
+      document.getElementById('copyAcctBtn').addEventListener('click', () => {
+        copyText(m.account_number, `${m.display_name} নম্বর`);
+      });
+
+      document.getElementById('verifyForm').addEventListener('submit', handleVerifySubmit);
+
+      const demoBtn = document.getElementById('demoInstantSimBtn');
+      if (demoBtn) {
+        demoBtn.addEventListener('click', async () => {
+          demoBtn.disabled = true;
+          demoBtn.innerHTML = '<span class="spinner"></span> SMS সিমুলেট ও ভেরিফাই হচ্ছে...';
+          try {
+            const simRes = await fetch('/api/demo/simulate-sms', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                invoice_id: inv.invoice_id,
+                provider: m.code,
+              }),
+            });
+            const simData = await simRes.json();
+            if (!simRes.ok) throw new Error(simData.error || 'Simulation failed');
+
+            // Fill form with exact simulated TrxID & submit for instant SMS auto-match!
+            document.getElementById('senderPhone').value = simData.sender_number;
+            document.getElementById('trxInput').value = simData.trx_id;
+            showToast(`SMS রিসিভ হয়েছে (TrxID: ${simData.trx_id}) — অটো ভেরিফাই হচ্ছে...`, 'success');
+            await submitTrx(m.code, simData.sender_number, simData.trx_id);
+          } catch (err) {
+            showToast(err.message, 'error');
+            demoBtn.disabled = false;
+            demoBtn.textContent = `১ ক্লিকে ডেমো ${m.display_name} SMS পাঠিয়ে টেস্ট করুন`;
+          }
+        });
+      }
+    }
+
+    async function handleVerifySubmit(e) {
+      e.preventDefault();
+      const sender = document.getElementById('senderPhone').value.trim();
+      const trxId = document.getElementById('trxInput').value.trim().toUpperCase();
+      await submitTrx(state.selectedCode, sender, trxId);
+    }
+
+    async function submitTrx(provider, sender, trxId) {
+      const errBox = document.getElementById('formErr');
+      const btn = document.getElementById('submitVerifyBtn');
+      if (errBox) errBox.style.display = 'none';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> ভেরিফাই করা হচ্ছে...';
+      }
+
+      try {
+        const res = await fetch(`/api/invoice/${encodeURIComponent(invoiceId)}/submit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            payment_method: provider,
+            sender_number: sender,
+            transaction_id: trxId,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Verification failed');
+
+        showToast(data.message || 'তথ্য জমা হয়েছে', 'success');
+        await loadInvoice();
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message;
+          errBox.style.display = 'block';
+        } else {
+          showToast(err.message, 'error');
+        }
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'পেমেন্ট ভেরিফাই করুন';
+        }
+      }
+    }
+
+    function renderSubmittedWaiting() {
+      const inv = state.invoice;
+      const bodyEl = document.getElementById('checkoutBody');
+      bodyEl.innerHTML = `
+        <div class="state-panel">
+          <div class="state-icon waiting"><span class="spinner" style="width: 24px; height: 24px; border-width: 3px;"></span></div>
+          <h2 style="margin: 0 0 8px; font-size: 20px;">SMS অটো-ভেরিফিকেশন চলছে...</h2>
+          <p style="margin: 0 0 14px; font-size: 14px; color: var(--ink-secondary);">
+            আপনার TrxID জমা হয়েছে। আমাদের সার্ভার Android SMS Forwarder থেকে পেমেন্ট কনফার্মেশন মিলিয়ে দেখছে। পেজটি বন্ধ করবেন না — প্রতি ৩ সেকেন্ডে অটো আপডেট হবে।
+          </p>
+
+          <div class="receipt-table">
+            <div class="receipt-row"><span>মেথড</span><span><span class="mfs-pill mfs-${escapeHtml(inv.payment_method)}">${escapeHtml(inv.payment_method)}</span></span></div>
+            <div class="receipt-row"><span>সেন্ডার নম্বর</span><span class="mono">${escapeHtml(inv.sender_number || '—')}</span></div>
+            <div class="receipt-row"><span>Transaction ID</span><span class="mono">${escapeHtml(inv.transaction_id)}</span></div>
+            <div class="receipt-row"><span>স্ট্যাটাস</span><span><span class="badge badge-warning">ভেরিফিকেশন অপেক্ষমান</span></span></div>
+          </div>
+
+          <button type="button" class="btn btn-outline btn-sm" id="manualRefreshBtn">স্ট্যাটাস রিফ্রেশ করুন</button>
+
+          ${inv.is_demo ? `
+            <div class="demo-sim-box">
+              <strong>ডেমো টেস্ট: এখন Android SMS পাঠান</strong>
+              <p>এখনই এই TrxID (<code class="mono">${escapeHtml(inv.transaction_id)}</code>)-এর জন্য একটি ইনকামিং SMS সিমুলেট করলে ইনভয়েসটি অটোমেটিক COMPLETED হয়ে যাবে!</p>
+              <button type="button" class="btn btn-primary btn-sm btn-block" id="simMatchingSmsBtn">
+                ম্যাচিং Android SMS ফরওয়ার্ড সিমুলেট করুন
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      document.getElementById('manualRefreshBtn').addEventListener('click', loadInvoice);
+      const simBtn = document.getElementById('simMatchingSmsBtn');
+      if (simBtn) {
+        simBtn.addEventListener('click', async () => {
+          simBtn.disabled = true;
+          simBtn.innerHTML = '<span class="spinner"></span> SMS পাঠানো হচ্ছে...';
+          try {
+            const r = await fetch('/api/demo/simulate-sms', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                invoice_id: inv.invoice_id,
+                provider: inv.payment_method,
+                trx_id: inv.transaction_id,
+                sender_number: inv.sender_number,
+              }),
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error || 'Failed');
+            showToast('অটো SMS ম্যাচ হয়েছে!', 'success');
+            await loadInvoice();
+          } catch (err) {
+            showToast(err.message, 'error');
+            simBtn.disabled = false;
+          }
+        });
+      }
+
+      if (!state.pollTimer) {
+        state.pollTimer = setInterval(async () => {
+          try {
+            const r = await fetch(`/api/invoice/${encodeURIComponent(invoiceId)}`);
+            if (!r.ok) return;
+            const d = await r.json();
+            if (d.invoice && d.invoice.status !== 'SUBMITTED') {
+              clearInterval(state.pollTimer);
+              state.pollTimer = null;
+              state.invoice = d.invoice;
+              renderCurrentState();
+            }
+          } catch {}
+        }, 3000);
+      }
+    }
+
+    function renderCompleted() {
+      if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+      }
+      const inv = state.invoice;
+      document.getElementById('cancelPayBtn').style.display = 'none';
+
+      const verifiedLabel =
+        inv.verified_by === 'sms_auto'
+          ? 'Android SMS Auto-Verified'
+          : inv.verified_by === 'admin_manual'
+          ? 'Admin Verified'
+          : 'Auto Verified';
+
+      const bodyEl = document.getElementById('checkoutBody');
+      bodyEl.innerHTML = `
+        <div class="state-panel">
+          <div class="state-icon success">✓</div>
+          <h2 style="margin: 0 0 6px; font-size: 21px; color: #065F46;">পেমেন্ট সফলভাবে সম্পন্ন হয়েছে!</h2>
+          <span class="badge badge-success">${verifiedLabel}</span>
+
+          <div class="receipt-table">
+            <div class="receipt-row"><span>ইনভয়েস আইডি</span><span class="mono">${escapeHtml(inv.invoice_id)}</span></div>
+            <div class="receipt-row"><span>কাস্টমার</span><span>${escapeHtml(inv.full_name)}</span></div>
+            <div class="receipt-row"><span>পেমেন্ট মেথড</span><span style="text-transform: uppercase;">${escapeHtml(inv.payment_method)}</span></div>
+            <div class="receipt-row"><span>Transaction ID</span><span class="mono">${escapeHtml(inv.transaction_id)}</span></div>
+            <div class="receipt-row"><span>মোট পরিশোধিত</span><span class="mono" style="color: var(--accent);">${formatBdt(inv.charged_amount)}</span></div>
+            <div class="receipt-row"><span>সময়</span><span class="mono" style="font-size: 12px;">${escapeHtml(inv.paid_at || inv.created_at)}</span></div>
+          </div>
+
+          <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;" class="no-print">
+            <button type="button" class="btn btn-outline" onclick="window.print()">রিসিট প্রিন্ট করুন</button>
+            ${inv.redirect_url ? `<a href="${escapeHtml(inv.redirect_url)}" class="btn btn-primary" id="redirectNowBtn">মার্চেন্ট সাইটে ফিরে যান →</a>` : ''}
+          </div>
+          ${inv.redirect_url ? `<p class="help-text no-print" id="redirectCountdown" style="margin-top: 12px;">৫ সেকেন্ডের মধ্যে অটোমেটিক রিডাইরেক্ট হবে...</p>` : ''}
+        </div>
+      `;
+
+      if (inv.redirect_url && !state.redirectTimer) {
+        let secs = 5;
+        const el = document.getElementById('redirectCountdown');
+        state.redirectTimer = setInterval(() => {
+          secs -= 1;
+          if (el) el.textContent = `${secs} সেকেন্ডের মধ্যে অটোমেটিক রিডাইরেক্ট হবে...`;
+          if (secs <= 0) {
+            clearInterval(state.redirectTimer);
+            const sep = inv.redirect_url.includes('?') ? '&' : '?';
+            window.location.href = `${inv.redirect_url}${sep}invoice_id=${encodeURIComponent(inv.invoice_id)}&status=COMPLETED`;
+          }
+        }, 1000);
+      }
+    }
+
+    function renderClosed(title, subtitle) {
+      if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+      }
+      const inv = state.invoice;
+      document.getElementById('cancelPayBtn').style.display = 'none';
+      document.getElementById('checkoutBody').innerHTML = `
+        <div class="state-panel">
+          <div class="state-icon error">✕</div>
+          <h2 style="margin: 0 0 8px; font-size: 20px;">${escapeHtml(title)}</h2>
+          <p style="margin: 0 0 20px; font-size: 14px; color: var(--ink-secondary);">${escapeHtml(subtitle)}</p>
+          <a href="${escapeHtml((inv && inv.cancel_url) || '/')}" class="btn btn-outline">ফিরে যান</a>
+        </div>
+      `;
+    }
+
+    function renderCurrentState() {
+      updateHeaderAndAmount();
+      startExpiryCountdown();
+      const st = state.invoice.status;
+      if (st === 'COMPLETED') return renderCompleted();
+      if (st === 'SUBMITTED') return renderSubmittedWaiting();
+      if (st === 'EXPIRED') return renderClosed('ইনভয়েসটির মেয়াদ শেষ হয়েছে', 'দয়া করে মার্চেন্ট ওয়েবসাইট থেকে নতুন একটি পেমেন্ট শুরু করুন।');
+      if (st === 'CANCELLED' || st === 'REFUNDED') return renderClosed('পেমেন্ট বাতিল করা হয়েছে', 'এই ইনভয়েসটি আর সক্রিয় নেই।');
+      return renderPendingForm();
+    }
+
+    async function loadInvoice() {
+      try {
+        const res = await fetch(`/api/invoice/${encodeURIComponent(invoiceId)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'ইনভয়েস পাওয়া যায়নি');
+        state.invoice = data.invoice;
+        state.brand = data.brand;
+        state.methods = data.methods || [];
+        if (state.invoice.payment_method) {
+          state.selectedCode = state.invoice.payment_method;
+        } else if (state.methods.length && !state.methods.some((m) => m.code === state.selectedCode)) {
+          state.selectedCode = state.methods[0].code;
+        }
+        renderCurrentState();
+      } catch (err) {
+        document.getElementById('invoiceIdTag').textContent = 'Not Found';
+        document.getElementById('amountStrip').style.display = 'none';
+        renderClosed('ইনভয়েস পাওয়া যায়নি', err.message);
+      }
+    }
+
+    document.getElementById('cancelPayBtn').addEventListener('click', async () => {
+      try {
+        const r = await fetch(`/api/invoice/${encodeURIComponent(invoiceId)}/cancel`, { method: 'POST' });
+        const d = await r.json();
+        window.location.href = d.cancel_url || '/';
+      } catch {
+        window.location.href = '/';
+      }
+    });
+
+    loadInvoice();
+  </script>
+</body>
+</html>

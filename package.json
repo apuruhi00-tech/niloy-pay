@@ -1,0 +1,14 @@
+{
+  "name": "niloy-pay",
+  "version": "1.0.0",
+  "description": "NiloyPay — Self-Hosted Payment Gateway (UddoktaPay/RupantorPay Compatible) with bKash, Nagad, Rocket, Upay & Android SMS Auto-Verification",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT"
+}
