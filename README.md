@@ -41,7 +41,7 @@ npm start
 
 ## Android Gateway APK ডাউনলোড ও অটো-ভেরিফিকেশন সেটআপ
 
-1. **[NiloyPay-Gateway.apk](https://github.com/apuruhi00-tech/niloy-pay/releases/latest/download/NiloyPay-Gateway.apk)** (অথবা আপনার লাইভ সাইটের `/downloads/NiloyPay-Gateway.apk`) ডাউনলোড করে আপনার অ্যান্ড্রয়েড ফোনে ইনস্টল করুন।
+1. **[NiloyPay-Gateway.apk ডাউনলোড করুন](https://github.com/apuruhi00-tech/niloy-pay/raw/main/public/downloads/NiloyPay-Gateway.apk)** (অথবা আপনার লাইভ সাইটের `/downloads/NiloyPay-Gateway.apk`) এবং আপনার অ্যান্ড্রয়েড ফোনে ইনস্টল করুন।
 2. অ্যাডমিন প্যানেলের **Android SMS অটো-ভেরিফাই** ট্যাব থেকে টোকেনসহ **Webhook URL** কপি করুন।
 3. **NiloyPay Gateway** অ্যাপটি ওপেন করে:
    - **SMS পারমিশন দিন** ও **ব্যাটারি অপটিমাইজ অফ** বাটনে ক্লিক করুন।
