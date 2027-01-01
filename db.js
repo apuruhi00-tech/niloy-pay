@@ -158,10 +158,17 @@ db.exec(`
     code TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     bn_name TEXT NOT NULL,
+    billing_group TEXT NOT NULL DEFAULT 'monthly',
+    tier_style TEXT NOT NULL DEFAULT 't0',
+    icon TEXT NOT NULL DEFAULT '🚀',
+    subtitle TEXT DEFAULT '',
     duration_days INTEGER NOT NULL,
     price REAL NOT NULL,
+    original_price REAL NOT NULL DEFAULT 0,
     badge TEXT DEFAULT '',
+    is_popular INTEGER NOT NULL DEFAULT 0,
     max_api_keys INTEGER NOT NULL DEFAULT 0,
+    max_devices INTEGER NOT NULL DEFAULT 1,
     features_json TEXT NOT NULL DEFAULT '[]',
     active INTEGER NOT NULL DEFAULT 1,
     sort_order INTEGER NOT NULL DEFAULT 0
@@ -185,7 +192,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_subscriptions_user ON subscriptions(user_id);
 `);
 
-// Safe migration for existing SQLite databases missing user plan columns
+// Safe migration for existing SQLite databases missing user/plan columns
 const userCols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
 if (!userCols.has('plan_code')) {
   db.exec("ALTER TABLE users ADD COLUMN plan_code TEXT NOT NULL DEFAULT 'free'");
@@ -198,6 +205,29 @@ if (!userCols.has('plan_expires_at')) {
 }
 if (!userCols.has('subscription_status')) {
   db.exec("ALTER TABLE users ADD COLUMN subscription_status TEXT NOT NULL DEFAULT 'inactive'");
+}
+
+const planCols = new Set(db.prepare('PRAGMA table_info(subscription_plans)').all().map((c) => c.name));
+if (!planCols.has('billing_group')) {
+  db.exec("ALTER TABLE subscription_plans ADD COLUMN billing_group TEXT NOT NULL DEFAULT 'monthly'");
+}
+if (!planCols.has('tier_style')) {
+  db.exec("ALTER TABLE subscription_plans ADD COLUMN tier_style TEXT NOT NULL DEFAULT 't0'");
+}
+if (!planCols.has('icon')) {
+  db.exec("ALTER TABLE subscription_plans ADD COLUMN icon TEXT NOT NULL DEFAULT '🚀'");
+}
+if (!planCols.has('subtitle')) {
+  db.exec("ALTER TABLE subscription_plans ADD COLUMN subtitle TEXT DEFAULT ''");
+}
+if (!planCols.has('original_price')) {
+  db.exec("ALTER TABLE subscription_plans ADD COLUMN original_price REAL NOT NULL DEFAULT 0");
+}
+if (!planCols.has('is_popular')) {
+  db.exec("ALTER TABLE subscription_plans ADD COLUMN is_popular INTEGER NOT NULL DEFAULT 0");
+}
+if (!planCols.has('max_devices')) {
+  db.exec("ALTER TABLE subscription_plans ADD COLUMN max_devices INTEGER NOT NULL DEFAULT 1");
 }
 
 function hashPassword(password) {
@@ -242,9 +272,10 @@ function setSetting(key, value) {
 function seedInitialData() {
   const defaults = {
     brand_name: 'NiloyPay',
-    brand_tagline: 'Automated MFS Payment Gateway for Bangladesh',
-    accent_color: '#059669',
+    brand_tagline: 'অটো পেমেন্ট ভেরিফিকেশন গেটওয়ে',
+    accent_color: '#4f46e5',
     support_whatsapp: '01752933968',
+    support_telegram: 'https://t.me/NiloyPaySupport',
     support_email: 'support@niloypay.shop',
     verification_mode: 'sms_auto', // sms_auto | manual | instant_auto
     sms_webhook_token: process.env.SMS_WEBHOOK_TOKEN || generateSmsToken(),
@@ -278,71 +309,296 @@ function seedInitialData() {
     ).run(admin.id);
   }
 
-  // Seed 3 Premium Subscription Plans: 1 Month, 6 Months, 1 Year
-  const planCount = db.prepare('SELECT COUNT(*) AS cnt FROM subscription_plans').get().cnt;
-  if (planCount === 0) {
+  // Seed YourPay-style tiered plans across Free Trial, 1 Month, 6 Months, and 1 Year
+  const existingPlans = db.prepare('SELECT code FROM subscription_plans').all().map((r) => r.code);
+  const needsReseed =
+    existingPlans.length === 0 ||
+    (existingPlans.length === 3 &&
+      existingPlans.includes('monthly') &&
+      existingPlans.includes('half_yearly') &&
+      existingPlans.includes('yearly'));
+
+  if (needsReseed) {
+    db.exec('DELETE FROM subscription_plans');
     const insertPlan = db.prepare(`
       INSERT INTO subscription_plans (
-        code, name, bn_name, duration_days, price, badge, max_api_keys, features_json, active, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+        code, name, bn_name, billing_group, tier_style, icon, subtitle,
+        duration_days, price, original_price, badge, is_popular,
+        max_api_keys, max_devices, features_json, active, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
     `);
 
+    // 0. Always-visible Free Trial
     insertPlan.run(
-      'monthly',
-      '1 Month Premium',
-      '১ মাস প্রিমিয়াম',
-      30,
-      299,
-      'মাসিক প্যাক',
-      2,
+      'free_trial',
+      'Free Trial',
+      'ফ্রি ট্রায়াল',
+      'trial',
+      'trial',
+      '🎁',
+      'টাকা না দিয়েই চালিয়ে দেখুন।',
+      1,
+      0,
+      0,
+      '',
+      0,
+      1,
+      1,
       JSON.stringify([
-        '৩০ দিন সম্পূর্ণ প্রিমিয়াম অ্যাক্সেস',
-        'bKash, Nagad, Rocket ও Upay অটো ভেরিফিকেশন',
-        'সর্বোচ্চ ২টি ওয়েবসাইট / API Key',
-        'Android Gateway APK অটো SMS সিঙ্ক',
-        'আনলিমিটেড ট্রানজেকশন ও ০% চার্জ',
+        'পুরো সিস্টেম চালিয়ে দেখার সুযোগ',
+        'একবারই নেওয়া যায়',
+      ]),
+      0
+    );
+
+    // 1. 1-MONTH (Monthly) Tiers
+    insertPlan.run(
+      'monthly_silver',
+      'Monthly Silver',
+      'Monthly Silver',
+      'monthly',
+      't0',
+      '🚀',
+      '1 Brand · 1 Device',
+      30,
+      100,
+      150,
+      '',
+      0,
+      1,
+      1,
+      JSON.stringify([
+        '1 Brand',
+        '1 Device',
+        'আনলিমিটেড ট্রানজ্যাকশন',
+        'Automatic Payment Verification',
+        'Payment Links & API Support',
+        'Premium Payment Page Themes',
+        'Basic Support',
       ]),
       1
     );
 
     insertPlan.run(
-      'half_yearly',
-      '6 Months Premium',
-      '৬ মাস প্রিমিয়াম',
-      180,
-      1499,
-      'জনপ্রিয় • ১৬% সাশ্রয়',
-      10,
+      'monthly_gold',
+      'Monthly Gold',
+      'Monthly Gold',
+      'monthly',
+      't1',
+      '⚡',
+      '2 Brands · 2 Devices',
+      30,
+      150,
+      200,
+      'জনপ্রিয়',
+      1,
+      2,
+      2,
       JSON.stringify([
-        '১৮০ দিন নিরবচ্ছিন্ন প্রিমিয়াম অ্যাক্সেস',
-        'সর্বোচ্চ ১০টি ওয়েবসাইট / API Key',
-        'UddoktaPay v2 API ও অটো Webhook রিট্রাই',
-        'আনলিমিটেড পেমেন্ট লিংক ও ইনভয়েস',
-        'প্রায়োরিটি WhatsApp সাপোর্ট',
+        '2 Brands',
+        '2 Devices',
+        'আনলিমিটেড ট্রানজ্যাকশন',
+        'Automatic Payment Verification',
+        'Payment Links & API Support',
+        'Premium Payment Page Themes',
+        'Priority Support',
       ]),
       2
     );
 
     insertPlan.run(
-      'yearly',
-      '1 Year Premium',
-      '১ বছর প্রিমিয়াম',
-      365,
-      2699,
-      'সেরা ভ্যালু • ২৫% সাশ্রয়',
+      'monthly_platinum',
+      'Monthly Platinum',
+      'Monthly Platinum',
+      'monthly',
+      't2',
+      '👑',
+      '3 Brands · 3 Devices',
+      30,
+      200,
+      250,
+      '',
       0,
+      3,
+      3,
       JSON.stringify([
-        '৩৬৫ দিন ফুল প্রিমিয়াম অ্যাক্সেস',
-        'আনলিমিটেড ওয়েবসাইট / API Key',
-        'আনলিমিটেড ট্রানজেকশন, লিংক ও Webhook',
-        'Android Gateway APK + ফ্রি আপডেট',
-        'ডেডিকেটেড VIP WhatsApp সাপোর্ট',
+        '3 Brands',
+        '3 Devices',
+        'আনলিমিটেড ট্রানজ্যাকশন',
+        'Automatic Payment Verification',
+        'Payment Links & API Support',
+        'Premium Payment Page Themes',
+        'Priority Support',
       ]),
       3
     );
+
+    // 2. 6-MONTH (Half-Yearly) Tiers
+    insertPlan.run(
+      'half_silver',
+      '6 Months Silver',
+      '6 Months Silver',
+      'half_yearly',
+      't0',
+      '🚀',
+      '1 Brand · 1 Device',
+      180,
+      499,
+      600,
+      '',
+      0,
+      1,
+      1,
+      JSON.stringify([
+        '1 Brand',
+        '1 Device',
+        'আনলিমিটেড ট্রানজ্যাকশন',
+        'Automatic Payment Verification',
+        'Payment Links & API Support',
+        'Premium Payment Page Themes',
+        'Basic Support',
+      ]),
+      4
+    );
+
+    insertPlan.run(
+      'half_gold',
+      '6 Months Gold',
+      '6 Months Gold',
+      'half_yearly',
+      't1',
+      '⚡',
+      '3 Brands · 3 Devices',
+      180,
+      749,
+      900,
+      'জনপ্রিয়',
+      1,
+      3,
+      3,
+      JSON.stringify([
+        '3 Brands',
+        '3 Devices',
+        'আনলিমিটেড ট্রানজ্যাকশন',
+        'Transaction ID Verification',
+        'Payment Links & API Support',
+        'Premium Payment Page Themes',
+        'Priority Support',
+      ]),
+      5
+    );
+
+    insertPlan.run(
+      'half_platinum',
+      '6 Months Platinum',
+      '6 Months Platinum',
+      'half_yearly',
+      't2',
+      '👑',
+      '5 Brands · 5 Devices',
+      180,
+      999,
+      1200,
+      '',
+      0,
+      5,
+      5,
+      JSON.stringify([
+        '5 Brands',
+        '5 Devices',
+        'আনলিমিটেড ট্রানজ্যাকশন',
+        'Automatic Payment Verification',
+        'Payment Links & API Support',
+        'Premium Payment Page Themes',
+        'Priority Support',
+      ]),
+      6
+    );
+
+    // 3. 1-YEAR (Yearly) Tiers
+    insertPlan.run(
+      'yearly_silver',
+      'Yearly Silver',
+      'Yearly Silver',
+      'yearly',
+      't0',
+      '🚀',
+      '1 Brand · 1 Device',
+      365,
+      999,
+      1200,
+      '',
+      0,
+      1,
+      1,
+      JSON.stringify([
+        '1 Brand',
+        '1 Device',
+        'আনলিমিটেড ট্রানজ্যাকশন',
+        'Automatic Payment Verification',
+        'Payment Links & API Support',
+        'Premium Payment Page Themes',
+        'Basic Support',
+      ]),
+      7
+    );
+
+    insertPlan.run(
+      'yearly_gold',
+      'Yearly Gold',
+      'Yearly Gold',
+      'yearly',
+      't1',
+      '⚡',
+      '3 Brands · 3 Devices',
+      365,
+      1499,
+      1999,
+      'জনপ্রিয়',
+      1,
+      3,
+      3,
+      JSON.stringify([
+        '3 Brands',
+        '3 Devices',
+        'আনলিমিটেড ট্রানজ্যাকশন',
+        'Unlimited Transactions',
+        'Transaction ID Verification',
+        'Payment Links & API',
+        'Priority Support',
+      ]),
+      8
+    );
+
+    insertPlan.run(
+      'yearly_platinum',
+      'Yearly Platinum',
+      'Yearly Platinum',
+      'yearly',
+      't2',
+      '👑',
+      '5 Brands · 5 Devices',
+      365,
+      1999,
+      2499,
+      '',
+      0,
+      0,
+      5,
+      JSON.stringify([
+        '5 Brands (Unlimited API Keys)',
+        '5 Devices',
+        'আনলিমিটেড ট্রানজ্যাকশন',
+        'Automatic Payment Verification',
+        'Payment Links & API Support',
+        'Premium Payment Page Themes',
+        'Priority Support',
+      ]),
+      9
+    );
   }
 
-  // Seed 4 Bangladeshi MFS payment methods
+  // Seed Bangladeshi MFS + Binance Pay payment methods
   const methodCount = db.prepare('SELECT COUNT(*) AS cnt FROM payment_methods').get().cnt;
   if (methodCount === 0) {
     const insertMethod = db.prepare(`
@@ -409,6 +665,29 @@ function seedInitialData() {
     );
   }
 
+  // Ensure Binance Pay method is available (matches YourPay payment methods)
+  const hasBinance = db.prepare("SELECT id FROM payment_methods WHERE code = 'binance'").get();
+  if (!hasBinance) {
+    db.prepare(`
+      INSERT INTO payment_methods (
+        code, display_name, bn_name, account_number, account_type,
+        ussd_code, instructions, logo_color, fee_percent, active, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      'binance',
+      'Binance Pay',
+      'বাইনান্স পে',
+      '782940125',
+      'Binance Pay ID (USDT)',
+      'Binance App',
+      'Binance অ্যাপ থেকে Pay অপশনে গিয়ে নিচের Binance Pay ID-তে সমপরিমাণ USDT পাঠিয়ে Order ID / TxID সাবমিট করুন।',
+      '#D97706',
+      0,
+      1,
+      5
+    );
+  }
+
   // Seed default API key for admin
   const keyCount = db.prepare('SELECT COUNT(*) AS cnt FROM api_keys').get().cnt;
   if (keyCount === 0 && admin) {
@@ -435,7 +714,7 @@ function seedInitialData() {
       'quick-pay',
       admin.id,
       'Quick Payment — NiloyPay',
-      'বিকাশ, নগদ, রকেট বা উপায়ের মাধ্যমে দ্রুত ও নিরাপদ পেমেন্ট সম্পন্ন করুন।',
+      'বিকাশ, নগদ, রকেট, উপায় বা বাইনান্স পে-র মাধ্যমে দ্রুত ও নিরাপদ পেমেন্ট সম্পন্ন করুন।',
       250,
       1,
       ''
@@ -462,8 +741,11 @@ function getPlans({ onlyActive = false } = {}) {
       return {
         ...p,
         price: Number(p.price || 0),
+        original_price: Number(p.original_price || 0),
         duration_days: Number(p.duration_days || 30),
         max_api_keys: Number(p.max_api_keys || 0),
+        max_devices: Number(p.max_devices || 1),
+        is_popular: Boolean(p.is_popular),
         active: Boolean(p.active),
         features,
       };

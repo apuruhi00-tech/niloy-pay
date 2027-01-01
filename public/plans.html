@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f8ff" />
+  <title>প্যাকেজ — NiloyPay</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="description" content="১ মাস, ৬ মাস ও ১ বছরের প্রিমিয়াম প্যাকেজ — bKash, Nagad, Rocket ও Upay অটো ভেরিফিকেশন, API ও পেমেন্ট লিংক সহ।" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/landing.css" />
+</head>
+<body>
+  <!-- Sticky Glass Navbar -->
+  <nav class="topnav">
+    <div class="w nav-in">
+      <a href="/" class="wordmark">
+        <span class="wm-ic" id="brandIcon">N</span>
+        <span id="brandWordmark">Niloy<span class="wm-accent">Pay</span></span>
+      </a>
+      <button type="button" class="mb" id="mb" aria-label="Menu">☰</button>
+    </div>
+  </nav>
+
+  <!-- Slide-in Drawer -->
+  <div class="dr-bg" id="drBg"></div>
+  <aside class="dr" id="drawer" aria-label="Navigation Drawer">
+    <div class="dr-h">
+      <a href="/" class="wordmark" style="font-size: 18px;">
+        <span class="wm-ic" style="width: 30px; height: 30px; font-size: 15px;" id="drIcon">N</span>
+        <span id="drBrand">NiloyPay</span>
+      </a>
+      <button type="button" class="dr-x" id="drClose" aria-label="Close">✕</button>
+    </div>
+    <div class="dr-b">
+      <div class="dr-main">
+        <a href="/" class="dr-link"><span>Home</span><span>→</span></a>
+        <a href="/plans.php" class="dr-link" style="border-color: var(--p); background: #eef2ff; color: var(--p2);"><span>Packages</span><span>→</span></a>
+        <a href="/pay/demo.php" class="dr-link"><span>Demo Payment</span><span>↗</span></a>
+      </div>
+
+      <div class="dr-lbl">Developers</div>
+      <a href="/admin/docs.php" class="dr-c">
+        <span style="font-size: 20px;">📘</span>
+        <div>
+          <strong>API ডকুমেন্টেশন</strong>
+          <span>ইনভয়েস বানান, পেমেন্ট ভেরিফাই করুন, ওয়েবহুক নিন।</span>
+        </div>
+      </a>
+      <a href="/admin/links.php" class="dr-c">
+        <span style="font-size: 20px;">🔗</span>
+        <div>
+          <strong>পেমেন্ট লিংক</strong>
+          <span>ওয়েবসাইট ছাড়াই একটা লিংকে টাকা নিন।</span>
+        </div>
+      </a>
+      <a href="/downloads/NiloyPay-Gateway.apk" download class="dr-c">
+        <span style="font-size: 20px;">📱</span>
+        <div>
+          <strong>Android অ্যাপ</strong>
+          <span>SMS পড়ে পেমেন্ট অটো ভেরিফাই করে।</span>
+        </div>
+      </a>
+
+      <div class="dr-lbl">More</div>
+      <div class="dr-more">
+        <a href="/#how">কীভাবে কাজ করে</a>
+        <a href="/#features">ফিচার</a>
+        <a href="/#methods">পেমেন্ট মেথড</a>
+        <a href="/#faq">প্রশ্ন-উত্তর</a>
+      </div>
+    </div>
+    <div class="dr-f">
+      <a href="/admin/login.php" class="btn p arrow" style="width: 100%;">Login</a>
+    </div>
+  </aside>
+
+  <!-- Plans Page Header -->
+  <header class="ph2">
+    <div class="w">
+      <span class="tag"><span class="dot"></span>Personal-number payment automation</span>
+      <h1>আপনার ব্যবসার জন্য <em>সঠিক প্যাকেজ বেছে নিন</em></h1>
+      <p class="sub">
+        bKash, Nagad, Rocket ও Upay অটো ভেরিফিকেশন, API ও পেমেন্ট লিংক সহ। প্রতিটা প্যাকেজে ট্রানজ্যাকশন আনলিমিটেড।
+      </p>
+
+      <div class="trust">
+        <span>⚡ অটো SMS ভেরিফাই</span>
+        <span>∞ আনলিমিটেড ট্রানজ্যাকশন</span>
+        <span>🧩 API ও ওয়েবহুক</span>
+      </div>
+
+      <div class="cta2" style="margin-top: 14px;">
+        <a href="/pay/demo.php" class="btn demo">▶ Demo Payment দেখুন</a>
+      </div>
+
+      <!-- 3-Tab Pill Toggle: 1 Month / 6 Months / 1 Year -->
+      <div class="tb" id="planTabs" role="tablist">
+        <button type="button" class="on" data-g="monthly" role="tab">১ মাস</button>
+        <button type="button" data-g="half_yearly" role="tab">
+          ৬ মাস
+          <span class="sv">Save 20%</span>
+        </button>
+        <button type="button" data-g="yearly" role="tab">
+          ১ বছর
+          <span class="sv">Save 33%</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="w">
+    <!-- Always-Visible Free Trial + Active Billing Group Tier Cards -->
+    <div class="pl" id="plansStack">
+      <div class="pc" style="text-align: center; color: var(--mut);">প্যাকেজ লোড হচ্ছে...</div>
+    </div>
+
+    <p class="plan-note">
+      অ্যাকাউন্ট খুলে লগইন করার পর ড্যাশবোর্ড থেকে bKash/Nagad দিয়ে প্যাকেজ কিনতে পারবেন।
+    </p>
+  </main>
+
+  <!-- White Footer -->
+  <footer class="ft">
+    <div class="w">
+      <div class="ft-grid">
+        <div>
+          <h4>Quick Links</h4>
+          <div class="ft-links">
+            <a href="/">Home</a>
+            <a href="/plans.php">Packages</a>
+            <a href="/pay/demo.php">Demo Payment</a>
+            <a href="/admin/docs.php">API Docs</a>
+            <a href="/admin/links.php">Payment Links</a>
+            <a href="/downloads/NiloyPay-Gateway.apk" download>Android App</a>
+            <a href="/admin/login.php">Login</a>
+            <a href="/admin/register.php">Sign up</a>
+          </div>
+        </div>
+        <div>
+          <h4>Contact Info</h4>
+          <div class="ft-links">
+            <a href="https://wa.me/8801752933968" target="_blank" rel="noopener">WhatsApp Support</a>
+            <a href="https://t.me/NiloyPaySupport" target="_blank" rel="noopener">Telegram Support</a>
+          </div>
+        </div>
+        <div>
+          <h4>Get Social</h4>
+          <a href="https://t.me/NiloyPaySupport" target="_blank" rel="noopener" class="soc-btn" id="footerSocialBtn" aria-label="Support">✈</a>
+        </div>
+      </div>
+      <div class="ft-copy">© 2027 <span class="brand-inline">NiloyPay</span>. All rights reserved.</div>
+    </div>
+  </footer>
+
+  <!-- Floating Support Widget -->
+  <div class="sp-wrap" id="sp-fab">
+    <div class="sp-pop" id="spPop">
+      <strong>Need help?</strong>
+      <small>● Support is online</small>
+      <a href="https://t.me/NiloyPaySupport" target="_blank" rel="noopener" class="sp-item" id="spTgLink">
+        <span>Telegram</span><span>›</span>
+      </a>
+      <a href="https://wa.me/8801752933968" target="_blank" rel="noopener" class="sp-item" id="spWaLink">
+        <span>WhatsApp</span><span>›</span>
+      </a>
+    </div>
+    <button type="button" class="sp-btn" id="spToggle" aria-label="Support">
+      🎧
+      <span class="sp-online"></span>
+    </button>
+  </div>
+
+  <script>
+    const drawer = document.getElementById('drawer');
+    const drBg = document.getElementById('drBg');
+    function openDrawer() { drawer.classList.add('open'); drBg.classList.add('open'); }
+    function closeDrawer() { drawer.classList.remove('open'); drBg.classList.remove('open'); }
+    document.getElementById('mb').addEventListener('click', openDrawer);
+    document.getElementById('drClose').addEventListener('click', closeDrawer);
+    drBg.addEventListener('click', closeDrawer);
+
+    const spPop = document.getElementById('spPop');
+    document.getElementById('spToggle').addEventListener('click', (e) => {
+      e.stopPropagation();
+      spPop.classList.toggle('open');
+    });
+    document.addEventListener('click', (e) => {
+      if (!document.getElementById('sp-fab').contains(e.target)) spPop.classList.remove('open');
+    });
+
+    let allPlans = [];
+    let currentGroup = 'monthly';
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatPeriod(days) {
+      if (days <= 1) return '1 day';
+      if (days === 30) return '1 month';
+      if (days === 60) return '2 months';
+      if (days === 180) return '6 months';
+      if (days === 365) return '1 year';
+      return `${days} days`;
+    }
+
+    function renderCard(p) {
+      const tierCls = p.tier_style && p.tier_style !== 'trial' ? p.tier_style : '';
+      const hotCls = p.is_popular ? 'hot' : '';
+      const saved = p.original_price > p.price ? Math.round(p.original_price - p.price) : 0;
+      const feats = (p.features || [])
+        .map((f) => `<li><span class="ck">✓</span><span>${esc(f)}</span></li>`)
+        .join('');
+
+      return `
+        <article class="pc ${tierCls} ${hotCls}">
+          ${p.is_popular ? `<span class="fl2">${esc(p.badge || 'জনপ্রিয়')}</span>` : ''}
+          <div class="pc-head">
+            <span class="pc-ic">${esc(p.icon || '🚀')}</span>
+            <div>
+              <h2 class="pn">${esc(p.bn_name || p.name)}</h2>
+              ${p.subtitle ? `<div class="psub">${esc(p.subtitle)}</div>` : ''}
+            </div>
+          </div>
+
+          ${saved > 0 ? `
+            <div class="save-row">
+              <span class="was">৳${Number(p.original_price).toLocaleString('en-BD')}</span>
+              <span class="save-pill">৳${saved.toLocaleString('en-BD')} সাশ্রয়</span>
+            </div>
+          ` : ''}
+
+          <div class="pp">৳${Number(p.price).toLocaleString('en-BD')} <small>/ ${formatPeriod(p.duration_days)}</small></div>
+
+          <ul class="pf">${feats}</ul>
+
+          <a href="/admin?mode=register&tab=billing&plan=${encodeURIComponent(p.code)}" class="pb">
+            Get Started Now →
+          </a>
+        </article>
+      `;
+    }
+
+    function renderPlans() {
+      const stack = document.getElementById('plansStack');
+      const trialPlans = allPlans.filter((p) => p.billing_group === 'trial');
+      const groupPlans = allPlans.filter((p) => p.billing_group === currentGroup);
+      const visible = [...trialPlans, ...groupPlans];
+
+      if (visible.length === 0) {
+        stack.innerHTML = `<div class="pc" style="text-align: center; color: var(--mut);">এই ক্যাটাগরিতে কোনো প্যাকেজ পাওয়া যায়নি।</div>`;
+        return;
+      }
+      stack.innerHTML = visible.map(renderCard).join('');
+    }
+
+    document.querySelectorAll('#planTabs button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#planTabs button').forEach((b) => b.classList.remove('on'));
+        btn.classList.add('on');
+        currentGroup = btn.dataset.g;
+        renderPlans();
+      });
+    });
+
+    fetch('/api/public/plans')
+      .then((r) => r.json())
+      .then((d) => {
+        allPlans = d.plans || [];
+        renderPlans();
+      })
+      .catch(() => {
+        document.getElementById('plansStack').innerHTML =
+          `<div class="pc" style="text-align: center; color: #dc2626;">প্যাকেজ লোড করা যায়নি।</div>`;
+      });
+
+    fetch('/api/public/config')
+      .then((r) => r.json())
+      .then((cfg) => {
+        if (cfg.brand_name) {
+          document.title = `প্যাকেজ — ${cfg.brand_name}`;
+          document.getElementById('brandWordmark').textContent = cfg.brand_name;
+          document.getElementById('drBrand').textContent = cfg.brand_name;
+          const ch = cfg.brand_name.charAt(0).toUpperCase();
+          document.getElementById('brandIcon').textContent = ch;
+          document.getElementById('drIcon').textContent = ch;
+          document.querySelectorAll('.brand-inline').forEach((el) => (el.textContent = cfg.brand_name));
+        }
+        if (cfg.support_whatsapp) {
+          const digits = cfg.support_whatsapp.replace(/\D/g, '');
+          document.getElementById('spWaLink').href = 'https://wa.me/' + (digits.startsWith('88') ? digits : '88' + digits);
+        }
+        if (cfg.support_telegram) {
+          document.getElementById('spTgLink').href = cfg.support_telegram;
+          document.getElementById('footerSocialBtn').href = cfg.support_telegram;
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

@@ -361,6 +361,14 @@
   </style>
 </head>
 <body>
+  <div id="demoBanner" class="no-print" style="display: none; width: 100%; max-width: 470px; margin-bottom: 12px; padding: 9px 14px; border-radius: 12px; background: #0f172a; color: #f8fafc; font-size: 13px; font-weight: 700; align-items: center; justify-content: space-between; gap: 10px;">
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span style="background: #facc15; color: #0f172a; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;">DEMO</span>
+      <span>এটা শুধু একটা নমুনা পেমেন্ট পেজ</span>
+    </div>
+    <a href="/" style="color: #93c5fd; white-space: nowrap;">← হোম</a>
+  </div>
+
   <main class="checkout-shell">
     <div class="checkout-card" id="checkoutCard">
       <div class="checkout-header">
@@ -368,7 +376,7 @@
           <span class="brand-icon" id="brandIcon">N</span>
           <div>
             <span id="brandName" style="display: block; font-size: 16px; line-height: 1.15;">NiloyPay</span>
-            <span style="font-size: 11.5px; font-weight: 500; color: var(--ink-muted);">Secure MFS Checkout</span>
+            <span style="font-size: 11.5px; font-weight: 500; color: var(--ink-muted);">Secure Payment</span>
           </div>
         </a>
         <div class="header-meta">
@@ -423,6 +431,7 @@
       nagad: 'ন',
       rocket: 'R',
       upay: 'উ',
+      binance: 'B',
     };
 
     function formatBdt(n) {
@@ -489,6 +498,9 @@
             `সাহায্য প্রয়োজন? <a href="https://wa.me/${waNum}" target="_blank" rel="noopener" style="color: var(--accent); font-weight: 600;">WhatsApp সাপোর্ট</a>`;
         }
       }
+
+      const demoBar = document.getElementById('demoBanner');
+      if (demoBar) demoBar.style.display = invoice.is_demo ? 'flex' : 'none';
 
       document.getElementById('invoiceIdTag').textContent = invoice.invoice_id;
       document.getElementById('productLabel').textContent =

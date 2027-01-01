@@ -432,9 +432,10 @@ async function handleRequest(req, res) {
         .all();
       return sendJson(res, 200, {
         brand_name: settings.brand_name || 'NiloyPay',
-        brand_tagline: settings.brand_tagline || 'Automated MFS Payment Gateway',
-        accent_color: settings.accent_color || '#059669',
+        brand_tagline: settings.brand_tagline || 'অটো পেমেন্ট ভেরিফিকেশন গেটওয়ে',
+        accent_color: settings.accent_color || '#4f46e5',
         support_whatsapp: settings.support_whatsapp || '',
+        support_telegram: settings.support_telegram || '',
         support_email: settings.support_email || '',
         verification_mode: settings.verification_mode || 'sms_auto',
         allow_registration: settings.allow_registration === '1',
@@ -1492,6 +1493,29 @@ async function handleRequest(req, res) {
         return sendJson(res, 404, { error: 'নির্বাচিত প্রিমিয়াম প্ল্যানটি পাওয়া যায়নি' });
       }
 
+      if (plan.code === 'free_trial' || Number(plan.price) <= 0) {
+        const alreadyUsed = db
+          .prepare("SELECT id FROM subscriptions WHERE user_id = ? AND plan_code = 'free_trial' LIMIT 1")
+          .get(user.id);
+        if (alreadyUsed) {
+          return sendJson(res, 400, { error: 'ফ্রি ট্রায়াল একবারই নেওয়া যায়! অনুগ্রহ করে প্রিমিয়াম প্যাকেজ বেছে নিন।' });
+        }
+        activateUserSubscription({
+          userId: user.id,
+          planCode: 'free_trial',
+          planName: plan.bn_name || 'ফ্রি ট্রায়াল',
+          durationDays: Number(plan.duration_days || 1),
+          amount: 0,
+          invoiceId: 'FREE-TRIAL',
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          trial_activated: true,
+          message: 'ফ্রি ট্রায়াল সফলভাবে চালু হয়েছে!',
+          payment_url: `${origin}/admin?tab=billing&subscribed=1`,
+        });
+      }
+
       const adminOwner = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
       const ownerId = adminOwner ? adminOwner.id : user.id;
 
@@ -1530,9 +1554,11 @@ async function handleRequest(req, res) {
       if (!existing) return sendJson(res, 404, { error: 'প্ল্যান পাওয়া যায়নি' });
 
       const body = await readBody(req);
-      const price = Math.max(1, Number(body.price ?? existing.price));
+      const price = Math.max(0, Number(body.price ?? existing.price));
+      const originalPrice = Math.max(0, Number(body.original_price ?? existing.original_price ?? 0));
       const durationDays = Math.max(1, Math.round(Number(body.duration_days ?? existing.duration_days)));
       const maxApiKeys = Math.max(0, Math.round(Number(body.max_api_keys ?? existing.max_api_keys)));
+      const maxDevices = Math.max(1, Math.round(Number(body.max_devices ?? existing.max_devices ?? 1)));
       const featuresArr = Array.isArray(body.features)
         ? body.features.map((f) => String(f || '').trim()).filter(Boolean)
         : String(body.features_text || '')
@@ -1544,20 +1570,28 @@ async function handleRequest(req, res) {
         UPDATE subscription_plans
         SET name = ?,
             bn_name = ?,
+            subtitle = ?,
             duration_days = ?,
             price = ?,
+            original_price = ?,
             badge = ?,
+            is_popular = ?,
             max_api_keys = ?,
+            max_devices = ?,
             features_json = ?,
             active = ?
         WHERE code = ?
       `).run(
         String(body.name ?? existing.name).trim(),
         String(body.bn_name ?? existing.bn_name).trim(),
+        String(body.subtitle ?? existing.subtitle ?? '').trim(),
         durationDays,
         price,
+        originalPrice,
         String(body.badge ?? existing.badge).trim(),
+        body.is_popular === undefined ? existing.is_popular : body.is_popular ? 1 : 0,
         maxApiKeys,
+        maxDevices,
         featuresArr.length > 0 ? JSON.stringify(featuresArr) : existing.features_json,
         body.active === undefined ? existing.active : body.active ? 1 : 0,
         code
@@ -1580,7 +1614,7 @@ async function handleRequest(req, res) {
       }
 
       const plan = db.prepare('SELECT * FROM subscription_plans WHERE code = ?').get(planCode);
-      if (!plan) return sendJson(res, 404, { error: 'বৈধ প্ল্যান নির্বাচন করুন (monthly / half_yearly / yearly)' });
+      if (!plan) return sendJson(res, 404, { error: 'বৈধ প্ল্যান নির্বাচন করুন' });
 
       const updatedUser = activateUserSubscription({
         userId: targetUserId,
@@ -1614,6 +1648,7 @@ async function handleRequest(req, res) {
         'brand_tagline',
         'accent_color',
         'support_whatsapp',
+        'support_telegram',
         'support_email',
         'verification_mode',
         'invoice_expiry_minutes',
@@ -1642,7 +1677,7 @@ async function handleRequest(req, res) {
     }
 
     // =========================================================================
-    // 8. STATIC PAGES & ASSETS
+    // 8. STATIC PAGES, PLANS, DEMO REDIRECT & ASSETS
     // =========================================================================
     if (method === 'GET') {
       if (pathname === '/favicon.ico') {
@@ -1651,13 +1686,50 @@ async function handleRequest(req, res) {
       if (pathname === '/' || pathname === '/index.html') {
         return serveFile(res, path.join(PUBLIC_DIR, 'index.html'));
       }
+      if (pathname === '/plans' || pathname === '/plans.php' || pathname === '/plans.html') {
+        return serveFile(res, path.join(PUBLIC_DIR, 'plans.html'));
+      }
+      if (pathname === '/pay/demo' || pathname === '/pay/demo.php') {
+        const admin = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
+        if (admin) {
+          const created = createInvoiceRecord({
+            userId: admin.id,
+            fullName: 'Demo Customer',
+            email: 'demo@niloypay.shop',
+            amount: 500,
+            metadata: { is_demo: true, product: 'NiloyPay Demo Payment' },
+            redirectUrl: `${origin}/?demo_paid=1`,
+            cancelUrl: `${origin}/`,
+            webhookUrl: '',
+            origin,
+          });
+          res.writeHead(302, { Location: `/pay/${created.invoice.invoice_id}` });
+          res.end();
+          return;
+        }
+      }
       if (pathname.startsWith('/pay/')) {
         return serveFile(res, path.join(PUBLIC_DIR, 'checkout.html'));
       }
       if (pathname.startsWith('/p/')) {
         return serveFile(res, path.join(PUBLIC_DIR, 'paylink.html'));
       }
-      if (pathname === '/admin' || pathname === '/dashboard' || pathname === '/login') {
+      if (pathname === '/admin/register.php' || pathname === '/register') {
+        res.writeHead(302, { Location: '/admin?mode=register' });
+        res.end();
+        return;
+      }
+      if (pathname === '/admin/docs.php') {
+        res.writeHead(302, { Location: '/admin?tab=api' });
+        res.end();
+        return;
+      }
+      if (pathname === '/admin/links.php') {
+        res.writeHead(302, { Location: '/admin?tab=links' });
+        res.end();
+        return;
+      }
+      if (pathname === '/admin' || pathname === '/admin/login.php' || pathname === '/dashboard' || pathname === '/login') {
         return serveFile(res, path.join(PUBLIC_DIR, 'admin.html'));
       }
 

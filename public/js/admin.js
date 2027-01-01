@@ -6,6 +6,8 @@ const appState = {
   txStatusFilter: 'ALL',
   txSearch: '',
   smsGuideApp: 'niloypay_apk',
+  billingGroup: 'monthly',
+  adminPlanGroup: 'monthly',
   overview: null,
   keysData: null,
 };
@@ -54,7 +56,7 @@ async function api(url, opts = {}) {
 
 function statusBadge(status) {
   const s = String(status || '').toUpperCase();
-  if (s === 'COMPLETED' || s === 'MATCHED') return `<span class="badge badge-success">${esc(s)}</span>`;
+  if (s === 'COMPLETED' || s === 'MATCHED' || s === 'ACTIVE') return `<span class="badge badge-success">${esc(s)}</span>`;
   if (s === 'SUBMITTED' || s === 'UNMATCHED') return `<span class="badge badge-warning">${esc(s)}</span>`;
   if (s === 'PENDING') return `<span class="badge badge-info">${esc(s)}</span>`;
   if (s === 'CANCELLED' || s === 'EXPIRED' || s === 'REFUNDED' || s === 'DUPLICATE') {
@@ -66,7 +68,7 @@ function statusBadge(status) {
 function mfsBadge(code) {
   const c = String(code || '').toLowerCase();
   if (!c) return '<span class="badge badge-neutral">—</span>';
-  const cls = ['bkash', 'nagad', 'rocket', 'upay'].includes(c) ? `mfs-${c}` : 'mfs-unknown';
+  const cls = ['bkash', 'nagad', 'rocket', 'upay', 'binance'].includes(c) ? `mfs-${c}` : 'mfs-unknown';
   return `<span class="mfs-pill ${cls}">${esc(c)}</span>`;
 }
 
@@ -1238,7 +1240,7 @@ window.deleteKey = async function (id) {
 };
 
 // =========================================================================
-// TAB 7: PREMIUM PLANS & BILLING (1 MONTH / 6 MONTHS / 1 YEAR)
+// TAB 7: PREMIUM PLANS & BILLING (FREE TRIAL + 1 MONTH / 6 MONTHS / 1 YEAR)
 // =========================================================================
 async function renderBilling() {
   const root = document.getElementById('pageContent');
@@ -1271,14 +1273,14 @@ async function renderBilling() {
             .join('');
 
     if (!isAdmin) {
-      // MERCHANT BILLING VIEW
+      // MERCHANT BILLING VIEW (Matches YourPay Plans: Free Trial + 1 Month / 6 Months / 1 Year tabs)
       const statusCardHtml = sub.active
         ? `
-          <div class="card card-pad" style="margin-bottom: 22px; background: var(--accent-soft); border-color: var(--accent-border); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+          <div class="card card-pad" style="margin-bottom: 20px; background: var(--accent-soft); border-color: var(--accent-border); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
             <div>
-              <span class="badge badge-success" style="margin-bottom: 6px;">Active Premium</span>
-              <h2 style="margin: 0; font-size: 20px; color: #065F46;">${esc(sub.plan_name)}</h2>
-              <p style="margin: 4px 0 0; font-size: 13.5px; color: #047857;">
+              <span class="badge badge-success" style="margin-bottom: 6px;">Active Plan</span>
+              <h2 style="margin: 0; font-size: 20px; color: var(--accent-hover);">${esc(sub.plan_name)}</h2>
+              <p style="margin: 4px 0 0; font-size: 13.5px; color: var(--ink-secondary);">
                 মেয়াদ শেষ: <strong class="mono">${esc(String(sub.expires_at || '').slice(0, 10))}</strong> • বাকি আছে <strong>${sub.days_remaining} দিন</strong> • API Key লিমিট: <strong>${sub.max_api_keys > 0 ? sub.max_api_keys + 'টি' : 'আনলিমিটেড'}</strong>
               </p>
             </div>
@@ -1286,40 +1288,71 @@ async function renderBilling() {
           </div>
         `
         : `
-          <div class="card card-pad" style="margin-bottom: 22px; background: var(--warning-soft); border-color: #FDE68A; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+          <div class="card card-pad" style="margin-bottom: 20px; background: var(--warning-soft); border-color: #FDE68A; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
             <div>
-              <span class="badge badge-warning" style="margin-bottom: 6px;">No Active Premium</span>
-              <h2 style="margin: 0; font-size: 19px; color: #92400E;">আপনার কোনো প্রিমিয়াম প্ল্যান চালু নেই</h2>
-              <p style="margin: 4px 0 0; font-size: 13.5px; color: #92400E;">লাইভ চেকআউট API চালু রাখতে নিচ থেকে ১ মাস, ৬ মাস অথবা ১ বছরের প্রিমিয়াম প্ল্যান সাবস্ক্রাইব করুন।</p>
+              <span class="badge badge-warning" style="margin-bottom: 6px;">No Active Plan</span>
+              <h2 style="margin: 0; font-size: 19px; color: #92400E;">আপনার কোনো প্যাকেজ চালু নেই</h2>
+              <p style="margin: 4px 0 0; font-size: 13.5px; color: #92400E;">ফ্রি ট্রায়াল নিন অথবা নিচ থেকে ১ মাস, ৬ মাস বা ১ বছরের প্রিমিয়াম প্যাকেজ bKash/Nagad দিয়ে চালু করুন।</p>
             </div>
           </div>
         `;
 
-      const planCardsHtml = plans
+      const trialPlan = plans.find((p) => p.billing_group === 'trial');
+      const groupPlans = plans.filter((p) => p.billing_group === appState.billingGroup);
+
+      const trialCardHtml = trialPlan
+        ? `
+          <div class="card card-pad" style="margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 14px;">
+              <span style="width: 44px; height: 44px; border-radius: 12px; background: #eef2fb; display: inline-flex; align-items: center; justify-content: center; font-size: 22px;">${esc(trialPlan.icon || '🎁')}</span>
+              <div>
+                <strong style="font-size: 16px;">${esc(trialPlan.bn_name)} (৳0 / 1 day)</strong>
+                <div style="font-size: 13px; color: var(--ink-muted);">${esc(trialPlan.subtitle || 'টাকা না দিয়েই চালিয়ে দেখুন।')}</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-outline" onclick="subscribeToPlan('free_trial', this)">ফ্রি ট্রায়াল চালু করুন →</button>
+          </div>
+        `
+        : '';
+
+      const planCardsHtml = groupPlans
         .map((p) => {
-          const featured = p.code === 'half_yearly';
+          const saved = p.original_price > p.price ? Math.round(p.original_price - p.price) : 0;
+          const isGold = p.tier_style === 't1' || p.is_popular;
+          const isPlat = p.tier_style === 't2';
+          const borderStyle = p.is_popular
+            ? 'border: 2px solid var(--accent); box-shadow: var(--shadow-md);'
+            : isPlat
+            ? 'border: 1.5px solid #fcd9a0;'
+            : '';
+          const btnStyle = isPlat
+            ? 'background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff;'
+            : isGold
+            ? ''
+            : 'background: #eef2fb; color: #0f172a;';
           const feats = (p.features || [])
-            .map((f) => `<li style="display: flex; gap: 8px; font-size: 13.5px; color: var(--ink-secondary);"><span style="color: var(--accent); font-weight: 800;">✓</span><span>${esc(f)}</span></li>`)
+            .map((f) => `<li style="display: flex; gap: 8px; font-size: 13.5px; color: var(--ink-secondary);"><span style="color: ${isPlat ? '#b45309' : 'var(--accent)'}; font-weight: 800;">✓</span><span>${esc(f)}</span></li>`)
             .join('');
           return `
-            <div class="card card-pad" style="display: flex; flex-direction: column; ${featured ? 'border-color: var(--accent); box-shadow: var(--shadow-md);' : ''}">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                <h3 style="margin: 0; font-size: 18px;">${esc(p.bn_name)}</h3>
-                ${p.badge ? `<span class="badge ${featured ? 'badge-success' : 'badge-neutral'}">${esc(p.badge)}</span>` : ''}
+            <div class="card card-pad" style="display: flex; flex-direction: column; ${borderStyle}">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 20px;">${esc(p.icon || '🚀')}</span>
+                  <h3 style="margin: 0; font-size: 18px; color: ${isPlat ? '#b45309' : isGold ? '#3730a3' : 'var(--ink-primary)'};">${esc(p.bn_name)}</h3>
+                </div>
+                ${p.is_popular ? `<span class="badge badge-info">${esc(p.badge || 'জনপ্রিয়')}</span>` : ''}
               </div>
-              <div style="font-size: 12.5px; color: var(--ink-muted); margin-top: 2px;">${esc(p.name)} • ${p.duration_days} দিন</div>
-              <div style="margin: 14px 0 6px; display: flex; align-items: baseline; gap: 6px;">
+              <div style="font-size: 12.5px; color: var(--ink-muted); margin-bottom: 10px;">${esc(p.subtitle || '')}</div>
+              ${saved > 0 ? `<div style="display: flex; gap: 8px; align-items: center;"><span class="mono" style="font-size: 13px; color: var(--ink-muted); text-decoration: line-through;">৳${Number(p.original_price).toLocaleString('en-BD')}</span><span class="badge badge-success">৳${saved} সাশ্রয়</span></div>` : ''}
+              <div style="margin: 6px 0 14px; display: flex; align-items: baseline; gap: 6px;">
                 <span class="mono" style="font-size: 30px; font-weight: 800;">৳${Number(p.price).toLocaleString('en-BD')}</span>
                 <span style="font-size: 13px; color: var(--ink-muted);">/ ${p.duration_days} দিন</span>
-              </div>
-              <div style="font-size: 12.5px; color: var(--ink-muted); margin-bottom: 14px;">
-                ${p.max_api_keys > 0 ? `সর্বোচ্চ ${p.max_api_keys}টি API Key` : 'আনলিমিটেড API Key'}
               </div>
               <ul style="list-style: none; padding: 14px 0 0; margin: 0 0 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 9px; flex: 1;">
                 ${feats}
               </ul>
-              <button type="button" class="btn ${featured ? 'btn-primary' : 'btn-dark'} btn-block" onclick="subscribeToPlan('${esc(p.code)}', this)">
-                ${sub.active ? 'রিনিউ / আপগ্রেড করুন →' : 'এখনই সাবস্ক্রাইব করুন →'}
+              <button type="button" class="btn ${isGold ? 'btn-primary' : ''} btn-block" style="${btnStyle}" onclick="subscribeToPlan('${esc(p.code)}', this)">
+                ${sub.active ? 'রিনিউ / আপগ্রেড করুন →' : 'Get Started Now →'}
               </button>
             </div>
           `;
@@ -1328,6 +1361,12 @@ async function renderBilling() {
 
       root.innerHTML = `
         ${statusCardHtml}
+        ${trialCardHtml}
+        <div class="chip-group" style="margin-bottom: 16px;">
+          <button type="button" class="filter-chip ${appState.billingGroup === 'monthly' ? 'active' : ''}" data-bg="monthly">১ মাস (Monthly)</button>
+          <button type="button" class="filter-chip ${appState.billingGroup === 'half_yearly' ? 'active' : ''}" data-bg="half_yearly">৬ মাস (Save 20%)</button>
+          <button type="button" class="filter-chip ${appState.billingGroup === 'yearly' ? 'active' : ''}" data-bg="yearly">১ বছর (Save 33%)</button>
+        </div>
         <div class="plans-grid">${planCardsHtml}</div>
         <div class="card">
           <div class="card-header"><h2>আপনার সাবস্ক্রিপশন হিস্ট্রি</h2></div>
@@ -1347,18 +1386,30 @@ async function renderBilling() {
           </div>
         </div>
       `;
+
+      document.querySelectorAll('[data-bg]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.billingGroup = btn.dataset.bg;
+          renderBilling();
+        });
+      });
       return;
     }
 
     // ADMIN PREMIUM PLAN MANAGER + MERCHANT SUBSCRIPTIONS
-    const planEditorsHtml = plans
+    const filteredPlans =
+      appState.adminPlanGroup === 'all'
+        ? plans
+        : plans.filter((p) => p.billing_group === appState.adminPlanGroup);
+
+    const planEditorsHtml = filteredPlans
       .map(
         (p) => `
           <form class="card card-pad plan-edit-form" data-code="${esc(p.code)}">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
               <div>
-                <strong style="font-size: 16px;">${esc(p.bn_name)}</strong>
-                <div class="mono" style="font-size: 11.5px; color: var(--ink-muted);">${esc(p.code)}</div>
+                <strong style="font-size: 16px;">${esc(p.icon || '🚀')} ${esc(p.bn_name)}</strong>
+                <div class="mono" style="font-size: 11.5px; color: var(--ink-muted);">${esc(p.code)} • ${esc(p.billing_group)}</div>
               </div>
               <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer;">
                 <input type="checkbox" name="active" ${p.active ? 'checked' : ''} /> সক্রিয়
@@ -1366,31 +1417,42 @@ async function renderBilling() {
             </div>
 
             <div class="field">
-              <label>বাংলা নাম</label>
+              <label>প্যাকেজের নাম</label>
               <input type="text" name="bn_name" class="input" value="${esc(p.bn_name)}" required />
             </div>
             <div class="field">
-              <label>ইংরেজি নাম</label>
-              <input type="text" name="name" class="input" value="${esc(p.name)}" required />
+              <label>সাবটাইটেল (যেমন: 1 Brand · 1 Device)</label>
+              <input type="text" name="subtitle" class="input" value="${esc(p.subtitle || '')}" />
             </div>
             <div class="two-col" style="gap: 10px;">
               <div class="field">
                 <label>দাম (BDT ৳)</label>
-                <input type="number" name="price" class="input mono" min="1" step="1" value="${Number(p.price)}" required />
+                <input type="number" name="price" class="input mono" min="0" step="1" value="${Number(p.price)}" required />
               </div>
               <div class="field">
-                <label>মেয়াদ (দিন)</label>
-                <input type="number" name="duration_days" class="input mono" min="1" value="${Number(p.duration_days)}" required />
+                <label>আগের দাম (Was ৳)</label>
+                <input type="number" name="original_price" class="input mono" min="0" step="1" value="${Number(p.original_price || 0)}" />
               </div>
             </div>
             <div class="two-col" style="gap: 10px;">
               <div class="field">
-                <label>ব্যাজ টেক্সট</label>
-                <input type="text" name="badge" class="input" value="${esc(p.badge)}" placeholder="যেমন: জনপ্রিয়" />
+                <label>মেয়াদ (দিন)</label>
+                <input type="number" name="duration_days" class="input mono" min="1" value="${Number(p.duration_days)}" required />
               </div>
               <div class="field">
-                <label>API Key লিমিট (0=আনলিমিটেড)</label>
+                <label>API Key লিমিট (0=∞)</label>
                 <input type="number" name="max_api_keys" class="input mono" min="0" value="${Number(p.max_api_keys)}" />
+              </div>
+            </div>
+            <div class="two-col" style="gap: 10px;">
+              <div class="field">
+                <label>ব্যাজ (যেমন: জনপ্রিয়)</label>
+                <input type="text" name="badge" class="input" value="${esc(p.badge)}" />
+              </div>
+              <div class="field" style="justify-content: flex-end;">
+                <label style="justify-content: flex-start; gap: 6px; cursor: pointer; margin-top: 22px;">
+                  <input type="checkbox" name="is_popular" ${p.is_popular ? 'checked' : ''} /> Popular হাইলাইট
+                </label>
               </div>
             </div>
             <div class="field">
@@ -1421,9 +1483,9 @@ async function renderBilling() {
                   <td class="mono" style="font-size: 12px;">${ms.expires_at ? esc(String(ms.expires_at).slice(0, 10)) : '—'}</td>
                   <td>
                     <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                      <button type="button" class="btn btn-outline btn-sm" onclick="grantMerchantPlan(${m.id}, 'monthly')">+১ মাস</button>
-                      <button type="button" class="btn btn-outline btn-sm" onclick="grantMerchantPlan(${m.id}, 'half_yearly')">+৬ মাস</button>
-                      <button type="button" class="btn btn-primary btn-sm" onclick="grantMerchantPlan(${m.id}, 'yearly')">+১ বছর</button>
+                      <button type="button" class="btn btn-outline btn-sm" onclick="grantMerchantPlan(${m.id}, 'monthly_gold')">+১ মাস Gold</button>
+                      <button type="button" class="btn btn-outline btn-sm" onclick="grantMerchantPlan(${m.id}, 'half_gold')">+৬ মাস Gold</button>
+                      <button type="button" class="btn btn-primary btn-sm" onclick="grantMerchantPlan(${m.id}, 'yearly_gold')">+১ বছর Gold</button>
                       ${ms.active ? `<button type="button" class="btn btn-danger btn-sm" onclick="grantMerchantPlan(${m.id}, 'revoke')">বাতিল</button>` : ''}
                     </div>
                   </td>
@@ -1433,10 +1495,22 @@ async function renderBilling() {
             .join('');
 
     root.innerHTML = `
-      <div style="margin-bottom: 14px;">
-        <h2 style="margin: 0 0 4px; font-size: 16.5px;">১ মাস, ৬ মাস ও ১ বছরের প্রিমিয়াম প্ল্যান এডিটর</h2>
-        <p class="help-text" style="margin: 0;">এখান থেকে দাম বা ফিচার পরিবর্তন করলেই ল্যান্ডিং পেজ এবং মার্চেন্ট বিলিং পেজে সাথে সাথে আপডেট হয়ে যাবে।</p>
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+        <div>
+          <h2 style="margin: 0 0 4px; font-size: 16.5px;">প্যাকেজ প্রাইস ও ফিচার এডিটর (/plans.php)</h2>
+          <p class="help-text" style="margin: 0;">১ মাস, ৬ মাস, ১ বছর ও ফ্রি ট্রায়ালের দাম বা ফিচার সেভ করলেই আপনার ওয়েবসাইটের প্যাকেজ পেজে সাথে সাথে আপডেট হবে।</p>
+        </div>
+        <a href="/plans.php" target="_blank" class="btn btn-outline btn-sm">প্যাকেজ পেজ দেখুন ↗</a>
       </div>
+
+      <div class="chip-group" style="margin-bottom: 16px;">
+        <button type="button" class="filter-chip ${appState.adminPlanGroup === 'monthly' ? 'active' : ''}" data-apg="monthly">১ মাস (Monthly)</button>
+        <button type="button" class="filter-chip ${appState.adminPlanGroup === 'half_yearly' ? 'active' : ''}" data-apg="half_yearly">৬ মাস (6 Months)</button>
+        <button type="button" class="filter-chip ${appState.adminPlanGroup === 'yearly' ? 'active' : ''}" data-apg="yearly">১ বছর (Yearly)</button>
+        <button type="button" class="filter-chip ${appState.adminPlanGroup === 'trial' ? 'active' : ''}" data-apg="trial">ফ্রি ট্রায়াল</button>
+        <button type="button" class="filter-chip ${appState.adminPlanGroup === 'all' ? 'active' : ''}" data-apg="all">সব প্যাকেজ</button>
+      </div>
+
       <div class="plans-grid">${planEditorsHtml}</div>
 
       <div class="card" style="margin-bottom: 22px;">
@@ -1479,6 +1553,13 @@ async function renderBilling() {
       </div>
     `;
 
+    document.querySelectorAll('[data-apg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        appState.adminPlanGroup = btn.dataset.apg;
+        renderBilling();
+      });
+    });
+
     document.querySelectorAll('.plan-edit-form').forEach((form) => {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1489,10 +1570,13 @@ async function renderBilling() {
             method: 'PUT',
             body: JSON.stringify({
               bn_name: fd.get('bn_name'),
-              name: fd.get('name'),
+              name: fd.get('bn_name'),
+              subtitle: fd.get('subtitle'),
               price: Number(fd.get('price')),
+              original_price: Number(fd.get('original_price') || 0),
               duration_days: Number(fd.get('duration_days')),
               badge: fd.get('badge'),
+              is_popular: form.querySelector('[name="is_popular"]').checked,
               max_api_keys: Number(fd.get('max_api_keys') || 0),
               features_text: fd.get('features_text'),
               active: form.querySelector('[name="active"]').checked,
@@ -1512,19 +1596,24 @@ async function renderBilling() {
 window.subscribeToPlan = async function (planCode, btnEl) {
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.innerHTML = '<span class="spinner"></span> চেকআউট তৈরি হচ্ছে...';
+    btnEl.innerHTML = '<span class="spinner"></span> প্রসেসিং...';
   }
   try {
     const res = await api('/api/dashboard/subscription/checkout', {
       method: 'POST',
       body: JSON.stringify({ plan_code: planCode }),
     });
+    if (res.trial_activated) {
+      toast(res.message || 'ফ্রি ট্রায়াল চালু হয়েছে!', 'success');
+      window.location.href = res.payment_url;
+      return;
+    }
     window.location.href = res.payment_url;
   } catch (err) {
     toast(err.message, 'error');
     if (btnEl) {
       btnEl.disabled = false;
-      btnEl.textContent = 'এখনই সাবস্ক্রাইব করুন →';
+      btnEl.textContent = 'Get Started Now →';
     }
   }
 };
@@ -1564,7 +1653,7 @@ async function renderSettings() {
             </div>
             <div class="field">
               <label>Accent Color</label>
-              <input type="color" name="accent_color" class="input" style="height: 42px; padding: 4px;" value="${esc(st.accent_color || '#059669')}" />
+              <input type="color" name="accent_color" class="input" style="height: 42px; padding: 4px;" value="${esc(st.accent_color || '#4f46e5')}" />
             </div>
           </div>
 
@@ -1579,9 +1668,14 @@ async function renderSettings() {
               <input type="text" name="support_whatsapp" class="input mono" value="${esc(st.support_whatsapp || '')}" />
             </div>
             <div class="field">
-              <label>সাপোর্ট ইমেইল</label>
-              <input type="email" name="support_email" class="input" value="${esc(st.support_email || '')}" />
+              <label>সাপোর্ট Telegram লিংক</label>
+              <input type="url" name="support_telegram" class="input" value="${esc(st.support_telegram || '')}" placeholder="https://t.me/YourChannel" />
             </div>
+          </div>
+
+          <div class="field">
+            <label>সাপোর্ট ইমেইল</label>
+            <input type="email" name="support_email" class="input" value="${esc(st.support_email || '')}" />
           </div>
 
           <div class="field">
@@ -1655,6 +1749,7 @@ async function renderSettings() {
             brand_tagline: fd.get('brand_tagline'),
             accent_color: fd.get('accent_color'),
             support_whatsapp: fd.get('support_whatsapp'),
+            support_telegram: fd.get('support_telegram'),
             support_email: fd.get('support_email'),
             verification_mode: fd.get('verification_mode'),
             invoice_expiry_minutes: fd.get('invoice_expiry_minutes'),
@@ -1723,6 +1818,11 @@ async function bootstrap() {
   } catch {}
 
   document.getElementById('authView').style.display = 'flex';
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('mode') === 'register') {
+    const regTabBtn = document.querySelector('.auth-tab[data-mode="register"]');
+    if (regTabBtn) regTabBtn.click();
+  }
 }
 
 window.switchTab = switchTab;
